@@ -1,0 +1,11 @@
+# stage 2: StackCube-best configs on PickCube and PullCubeTool (200-episode evals)
+PickCube:residual:rs02en15:--res-scale=0.2,--expl-noise=0.15,--eval-episodes=200
+PullCubeTool:residual:rs02en15:--res-scale=0.2,--expl-noise=0.15,--eval-episodes=200
+PickCube:qf3:lb003:--lam-base=0.03,--iters=200,--eval-episodes=200
+PullCubeTool:qf3:lb003:--lam-base=0.03,--iters=200,--eval-episodes=200
+PickCube:reinflow:n1l05c05:--noise-steps=1,--noise-exec-only,--sigma-min=0.03,--sigma-max=0.06,--gae-lambda=0.5,--clip=0.05,--iters=350,--eval-episodes=200
+PullCubeTool:reinflow:n1l05c05:--noise-steps=1,--noise-exec-only,--sigma-min=0.03,--sigma-max=0.06,--gae-lambda=0.5,--clip=0.05,--iters=350,--eval-episodes=200
+PickCube:fpo:l05n06:--gae-lambda=0.5,--expl-noise=0.06,--iters=350,--eval-episodes=200
+PullCubeTool:fpo:l05n06:--gae-lambda=0.5,--expl-noise=0.06,--iters=350,--eval-episodes=200
+PickCube:dagger:r12:--rounds=12,--eval-episodes=200
+PullCubeTool:dagger:r12:--rounds=12,--eval-episodes=200

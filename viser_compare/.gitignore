@@ -1,0 +1,13 @@
+# data / outputs (large, machine-local)
+demos_*/
+rl_runs/
+renders*/
+viz/
+logs/
+diag/
+fp/
+__pycache__/
+*.pkl
+*.h5
+*.pt
+*.mp4

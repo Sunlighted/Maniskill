@@ -1,0 +1,6 @@
+# faithful RFT (ReST-EM-style) on PullCubeTool: 4 attempts per state, 1 success kept per state
+PullCubeTool:rft:restk4:--rft-k=4,--rft-max-per-state=1,--rft-restart,--rounds=6,--eval-episodes=200
+PullCubeTool:rft:k4:--rft-k=4,--rft-max-per-state=1,--rounds=6,--eval-episodes=200
+# QPILOTS-style test-time Q-gradient steering (universal guidance) on PullCubeTool
+PullCubeTool:qpilots:en03:--expl-noise=0.03,--rounds=3,--rollouts=300
+PullCubeTool:qpilots:en0:--expl-noise=0,--rounds=3,--rollouts=300

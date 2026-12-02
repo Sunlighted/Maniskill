@@ -1,0 +1,27 @@
+# stage 1: StackCube (contact-rich) hyperparameter sweep; all with 200-episode evals
+StackCube:fpo:l05n06:--gae-lambda=0.5,--expl-noise=0.06,--iters=350,--eval-episodes=200
+StackCube:fpo:l05:--gae-lambda=0.5,--iters=350,--eval-episodes=200
+StackCube:residual:rs02:--res-scale=0.2,--eval-episodes=200
+StackCube:dsrl:nb1:--noise-bound=1.0,--eval-episodes=200
+StackCube:qf3:a01:--alpha=0.1,--iters=200,--eval-episodes=200
+StackCube:dsrl:nb25:--noise-bound=2.5,--eval-episodes=200
+StackCube:dsrl:nb20:--noise-bound=2.0,--eval-episodes=200
+StackCube:bon:s2:--rollouts=1000,--noise-scale=2.0,--ns,1,4,16,64,--eval-episodes=200
+StackCube:dagger:r6:--rounds=6,--eval-episodes=200
+StackCube:residual:en01:--expl-noise=0.1,--eval-episodes=200
+StackCube:dagger:r12:--rounds=12,--eval-episodes=200
+StackCube:dagger:r6n400:--rounds=6,--rollouts=400,--eval-episodes=200
+StackCube:qf3:a1:--alpha=1.0,--iters=200,--eval-episodes=200
+StackCube:qf3:alr15:--actor-lr=1.5e-4,--iters=200,--eval-episodes=200
+StackCube:rft:r6:--rounds=6,--eval-episodes=200
+StackCube:residual:utd2:--utd=2,--eval-episodes=200
+StackCube:dsrl:utd2:--utd=2,--eval-episodes=200
+StackCube:qf3:lb01:--lam-base=0.1,--iters=200,--eval-episodes=200
+StackCube:recap:r6p5:--rounds=6,--pos-frac=0.5,--adv-horizon=8,--cfg,1.5,3.0,--eval-episodes=200
+StackCube:succ:r6:--rounds=6,--eval-episodes=200
+StackCube:bon:r2k:--rollouts=2000,--ns,1,4,16,64,--eval-episodes=200
+# round 2 (follow-ups of the best directions)
+StackCube:qf3:lb003:--lam-base=0.03,--iters=200,--eval-episodes=200
+StackCube:residual:rs03:--res-scale=0.3,--eval-episodes=200
+StackCube:qf3:lb01a1:--lam-base=0.1,--alpha=1.0,--iters=200,--eval-episodes=200
+StackCube:residual:rs02en15:--res-scale=0.2,--expl-noise=0.15,--eval-episodes=200

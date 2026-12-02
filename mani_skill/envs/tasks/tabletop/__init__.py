@@ -17,3 +17,10 @@ from .roll_ball import RollBallEnv
 from .push_t import PushTEnv
 from .pull_cube_tool import PullCubeToolEnv
 from .stack_pyramid import StackPyramidEnv
+from .insert_key import InsertKeyEnv
+from .assemble_nut import AssembleNutEnv
+from .balance_bar import BalanceBarEnv
+from .slide_puck import SlidePuckEnv
+from .wipe_table import WipeTableEnv
+from .place_fragile import PlaceFragileEnv
+from .push_tee import PushTeeEnv
