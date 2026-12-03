@@ -1,5 +1,5 @@
 import sys, collections, numpy as np, torch, gymnasium as gym
-sys.path.insert(0, "/home/Chenyang/ManiSkill/viser_compare")
+sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.dirname(__import__("os").path.abspath(__file__))))
 import collect_human as ch, human_oracle as ho, daily_envs
 task = "PlaceFragile-v1"; n = 128
 env = gym.make(daily_envs.daily_id(task), num_envs=n, obs_mode="state", control_mode=ch.CONTROL_MODE, sim_backend="gpu").unwrapped

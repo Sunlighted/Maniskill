@@ -80,6 +80,8 @@ class PushTEnv(BaseEnv):
     - The T block covers 90% of the 2D goal T's area
     """
 
+    TABLE_SCENE_BUILDER = WhiteTableSceneBuilder  # subclasses may swap in the textured TableSceneBuilder
+
     _sample_video_link = "https://github.com/mani-skill/ManiSkill/raw/main/figures/environment_demos/PushT-v1_rt.mp4"
     SUPPORTED_ROBOTS = ["panda_stick"]
     agent: PandaStick
@@ -161,7 +163,7 @@ class PushTEnv(BaseEnv):
         self.ee_starting_pos3D = self.ee_starting_pos3D.to(self.device)
 
         # we use a prebuilt scene builder class that automatically loads in a floor and table.
-        self.table_scene = WhiteTableSceneBuilder(
+        self.table_scene = self.TABLE_SCENE_BUILDER(
             env=self, robot_init_qpos_noise=self.robot_init_qpos_noise
         )
         self.table_scene.build()

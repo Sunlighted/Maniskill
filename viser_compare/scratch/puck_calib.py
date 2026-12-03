@@ -1,5 +1,5 @@
 import sys, numpy as np, torch
-sys.path.insert(0, "/home/Chenyang/ManiSkill/viser_compare")
+sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.dirname(__import__("os").path.abspath(__file__))))
 import collect_human as ch, human_oracle as ho
 task = "SlidePuck-v1"; n = 128
 env = ch.make_env(task, n); env.reset(seed=list(range(n)))

@@ -1,0 +1,5 @@
+/home/Chenyang/Maniskill/.venv/lib/python3.10/site-packages/sapien/_vulkan_tricks.py:78: UserWarning: Failed to find Vulkan ICD file. This is probably due to an incorrect or partial installation of the NVIDIA driver. SAPIEN will attempt to provide an ICD file anyway but it may not work.
+  warn(
+[33;1m2026-12-02 17:32:41,119 - mani_skill  - WARNING - panda_wristcam is not in the task's list of supported robots. Code may not run as intended[0m
+PickCube-v1 seed 0 success step 90 len 107
+PickCube-v1 seed 1 success step 114 len 131

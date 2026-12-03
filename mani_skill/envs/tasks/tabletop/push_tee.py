@@ -4,6 +4,7 @@ import torch
 from mani_skill.agents.robots.panda import PandaWristCam
 from mani_skill.envs.tasks.tabletop.push_t import PushTEnv
 from mani_skill.utils.registration import register_env
+from mani_skill.utils.scene_builder.table import TableSceneBuilder
 
 
 @register_env("PushTee-v1", max_episode_steps=900)
@@ -17,6 +18,7 @@ class PushTeeEnv(PushTEnv):
     """
 
     SUPPORTED_ROBOTS = ["panda_wristcam"]
+    TABLE_SCENE_BUILDER = TableSceneBuilder  # wood table like every other task (PushT-v1: plain white)
     agent: PandaWristCam
 
     # T outline in its own frame (center of mass at the origin): crossbar and stem rectangles (center, half size)

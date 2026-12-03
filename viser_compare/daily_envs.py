@@ -321,7 +321,11 @@ from realism import TASK_DISTRACTOR_SLOTS  # noqa: E402
 
 PRECISION = {"InsertKey-v1": InsertKeyEnv, "BalanceBar-v1": BalanceBarEnv, "SlidePuck-v1": SlidePuckEnv, "WipeTable-v1": WipeTableEnv, "PlaceFragile-v1": PlaceFragileEnv,
               "AssembleNut-v1": AssembleNutEnv, "PushTee-v1": PushTeeEnv}
+# visual-only swaps (collision / mass unchanged): in G / G+ the box sponge shows the scanned YCB sponge (A keeps the
+# plain box: real_only); the dirt grid is one irregular stain in every variant (realism._stain_record)
+PRECISION_OBJECTS = {"WipeTable-v1": {"sponge": ["sponge"], "real_only": True, "stain": True}}
 for _task, _cls in PRECISION.items():
     register_env(daily_id(_task), max_episode_steps=REGISTERED_ENVS[_task].max_episode_steps, override=True,
-                 robot_uids="panda_wristcam", distractor_slots=TASK_DISTRACTOR_SLOTS[_task])(
+                 robot_uids="panda_wristcam", distractor_slots=TASK_DISTRACTOR_SLOTS[_task],
+                 obj_map=PRECISION_OBJECTS.get(_task))(
         type(_task.replace("-v1", "") + "DailyEnv", (RealismMixin, _cls), {}))

@@ -1,5 +1,5 @@
 """Physics probe for BalanceBar: tilt when lifted at the bar center vs COM offset; balance when placed by COM."""
-import sys; sys.path.insert(0, "/home/Chenyang/ManiSkill/viser_compare")
+import sys; sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.dirname(__import__("os").path.abspath(__file__))))
 import gymnasium as gym, numpy as np, sapien, torch
 import mani_skill.envs
 from precision_expert import Expert, topdown, OPEN, CLOSE

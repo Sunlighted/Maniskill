@@ -1,7 +1,7 @@
 """CPU, no rendering: run the human oracle on one env per seed and keep every step's state dict + a few task metrics
 (for picking characteristic frames of the sim-vs-real figure). Usage: fig_states.py TASK OUT.pkl [seeds...]"""
 import sys, json, pickle, numpy as np, torch, gymnasium as gym
-sys.path.insert(0, "/home/Chenyang/ManiSkill/viser_compare")
+sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.dirname(__import__("os").path.abspath(__file__))))
 import collect_human as ch, human_oracle as ho, daily_envs
 from mani_skill.utils import common
 task, out = sys.argv[1], sys.argv[2]
@@ -21,7 +21,7 @@ for seed in seeds:
         snap = ho.Snapshot(env, ho.OBJECTS[task])
         P, Q, G = orc.act(snap, t)
         _, _, _, _, info = env.step(ho.track(env, [P], [Q], [G]))
-        m = {k: float(v[0]) for k, v in info.items() if torch.is_tensor(v) and v.numel() == 1}
+        m = {k: float(v.reshape(-1)[0]) for k, v in info.items() if torch.is_tensor(v) and v.numel() == 1}
         m["tcp"] = env.agent.tcp.pose.p[0].cpu().numpy()
         for n in ho.OBJECTS[task]:
             m[n] = getattr(env, n).pose.p[0].cpu().numpy()

@@ -1,6 +1,6 @@
 """Run the human oracle on GPU (no files written): success, lengths, segment outcomes."""
 import sys, json, collections, numpy as np, torch, gymnasium as gym
-sys.path.insert(0, "/home/Chenyang/ManiSkill/viser_compare")
+sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.dirname(__import__("os").path.abspath(__file__))))
 import collect_human as ch, human_oracle as ho, daily_envs
 task = sys.argv[1]; n = int(sys.argv[2]) if len(sys.argv) > 2 else 128
 kw = json.loads(sys.argv[3]) if len(sys.argv) > 3 else {}

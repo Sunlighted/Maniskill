@@ -1,6 +1,6 @@
 """Oracle success under a perturbed env (the oracle's skill is calibrated on the default env)."""
 import sys, json, numpy as np, torch, gymnasium as gym
-sys.path.insert(0, "/home/Chenyang/ManiSkill/viser_compare")
+sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.dirname(__import__("os").path.abspath(__file__))))
 import collect_human as ch, human_oracle as ho, daily_envs
 task, kw = sys.argv[1], json.loads(sys.argv[2]); n = 256
 env = gym.make(daily_envs.daily_id(task), num_envs=n, obs_mode="state", control_mode=ch.CONTROL_MODE, sim_backend="gpu",

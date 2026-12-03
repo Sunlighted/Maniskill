@@ -1,7 +1,7 @@
 """Strike the puck straight along +x with a constant delta-pose command; puck travel vs command fraction."""
 import gymnasium as gym, numpy as np, torch, mani_skill.envs, sys
 from transforms3d.quaternions import mat2quat
-sys.path.insert(0, "/home/Chenyang/ManiSkill/viser_compare"); import human_oracle as ho
+sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.dirname(__import__("os").path.abspath(__file__)))); import human_oracle as ho
 env = gym.make("SlidePuck-v1", obs_mode="state", control_mode="pd_ee_delta_pose", sim_backend="physx_cpu")
 u = env.unwrapped
 def go(P, Q, g=-1.0, n=40, tol=0.002):

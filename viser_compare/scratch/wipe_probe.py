@@ -1,5 +1,5 @@
 """Press force vs commanded depth below contact, holding the sponge (CPU, pd_ee_delta_pose via track)."""
-import sys; sys.path.insert(0, "/home/Chenyang/ManiSkill/viser_compare")
+import sys; sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.dirname(__import__("os").path.abspath(__file__))))
 import gymnasium as gym, numpy as np, torch, mani_skill.envs, human_oracle as ho
 from transforms3d.quaternions import quat2mat
 env = gym.make("WipeTable-v1", obs_mode="state", control_mode="pd_ee_delta_pose", sim_backend="physx_cpu")

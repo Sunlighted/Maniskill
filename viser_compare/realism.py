@@ -46,7 +46,7 @@ DISTRACTOR_SLOTS = [(x, y) for x in (-0.25, -0.1, 0.05) for y in (0.28, -0.28)]
 TASK_DISTRACTOR_SLOTS = {
     "InsertKey-v1": [(-0.3, -0.33), (-0.15, -0.34), (0.05, -0.34), (0.2, -0.25), (0.2, 0.3)],
     "AssembleNut-v1": [(-0.3, -0.2), (-0.1, -0.25), (0.1, -0.25), (-0.35, 0.38), (0.35, 0.3)],
-    "SlidePuck-v1": [(-0.3, -0.33), (-0.15, -0.34), (-0.3, 0.33), (-0.15, 0.34), (0.55, 0.3)],
+    "SlidePuck-v1": [(-0.3, -0.33), (-0.15, -0.34), (-0.3, 0.33), (-0.15, 0.34), (0.38, 0.34)],  # all on the table (edge x = 0.48),
     "WipeTable-v1": [(-0.3, -0.3), (0.12, -0.3), (0.15, 0.05), (0.15, 0.3), (-0.3, 0.33)],
     "PlaceFragile-v1": [(-0.3, -0.3), (0.12, -0.3), (0.15, 0.05), (0.15, 0.3), (-0.3, 0.33)],
     "PushTee-v1": [(0.15, -0.3), (0.15, 0.3), (-0.3, 0.35), (0.2, 0.0), (-0.05, 0.35)],
@@ -102,7 +102,6 @@ PRIMITIVE_G = {
     "puck": (None, [0.72, 0.16, 0.13, 1], 0.0, 0.22, 0.0),
     "glass": (None, [0.92, 0.97, 1.0, 1], 0.0, 0.03, 0.92),
     "coaster": (None, [0.18, 0.42, 0.31, 1], 0.0, 0.9, 0.0),
-    "sponge": (None, [0.91, 0.77, 0.28, 1], 0.0, 0.95, 0.0),
 }
 
 
@@ -200,6 +199,80 @@ def _fit_record(rec, key, textured):
                      pose=rec.pose * sapien.Pose(q=mat2quat(R)), name=rec.name)
 
 
+# WipeTable-v1 dirt: one irregular stain over the whole 4 x 3 patch instead of 12 flat squares. Each cell (still its own
+# actor, removed once wiped) becomes a gapless quad showing its part of the stain; outside the stain the texture is
+# not stained. A: the stain shape in one flat colour; G / G+: coffee-brown with darker rim and grain.
+STAIN_CELLS, STAIN_CELL = (4, 3), 0.03  # = WipeTableEnv.CELLS, CELL
+STAIN_PX = 64  # texture pixels per cell (0.47 mm)
+
+
+@functools.lru_cache(maxsize=None)
+def _stain_field():
+    """(mask, rgb) over the whole patch: image x = world x (cell ix), image row = world y (cell iy)."""
+    nx, ny = STAIN_CELLS
+    W, H = nx * STAIN_PX, ny * STAIN_PX
+    rng = np.random.default_rng(3)
+    ky, kx = np.meshgrid(np.fft.fftfreq(H), np.fft.fftfreq(W), indexing="ij")
+
+    def smooth(sigma):
+        g = np.real(np.fft.ifft2(np.fft.fft2(rng.standard_normal((H, W))) *
+                                 np.exp(-(kx ** 2 + ky ** 2) * (2 * np.pi * sigma) ** 2 / 2)))
+        return (g - g.mean()) / g.std()
+
+    yy, xx = np.mgrid[:H, :W]
+    r = np.sqrt(((xx + 0.5) / W - 0.5) ** 2 / 0.27 + ((yy + 0.5) / H - 0.5) ** 2 / 0.25)  # ~ ellipse filling the patch
+    field = 1.15 - r + 0.22 * smooth(STAIN_PX / 4.5) + 0.08 * smooth(STAIN_PX / 13)
+    mask = field > 0.25  # irregular blot
+    rim = np.exp(-((field - 0.27) / 0.05) ** 2)  # coffee ring: pigment collects at the drying edge
+    shade = 0.62 + 0.10 * smooth(STAIN_PX / 20) + 0.08 * smooth(STAIN_PX / 6) - 0.32 * rim
+    rgb = np.clip(np.array([0.40, 0.26, 0.15])[None, None] * shade[..., None], 0, 1)
+    return mask, rgb
+
+
+@functools.lru_cache(maxsize=None)
+def _stain_texture(textured):
+    _, rgb = _stain_field()
+    if not textured:
+        rgb = np.broadcast_to(np.array([0.33, 0.24, 0.16]), rgb.shape)
+    CANON.mkdir(exist_ok=True)
+    out = CANON / f"stain_{'g' if textured else 'a'}.png"
+    from PIL import Image
+    Image.fromarray((rgb * 255).round().astype(np.uint8)).save(out)
+    return str(out)
+
+
+@functools.lru_cache(maxsize=None)
+def _stain_quad(k):
+    """Cell k's part of the stain as a flat mesh (z up, centred on the cell): one quad per stained texture pixel, so
+    the outline is irregular in every renderer (the ray tracer ignores texture alpha); UVs index the stain texture."""
+    nx, ny = STAIN_CELLS
+    ix, iy = divmod(k, ny)  # WipeTableEnv: meshgrid(..., indexing="ij").ravel()
+    n, h = STAIN_PX, STAIN_CELL / 2
+    mask = _stain_field()[0][iy * n:(iy + 1) * n, ix * n:(ix + 1) * n]
+    lines = []
+    for j in range(n + 1):  # vertex (i, j): x along i, y along j
+        for i in range(n + 1):
+            lines.append(f"v {-h + 2 * h * i / n:.6f} {-h + 2 * h * j / n:.6f} 0\n")
+    for j in range(n + 1):
+        for i in range(n + 1):
+            lines.append(f"vt {(ix + i / n) / nx:.6f} {1 - (iy + j / n) / ny:.6f}\n")  # OBJ v is bottom-up
+    lines.append("vn 0 0 1\n")
+    vid = lambda i, j: j * (n + 1) + i + 1
+    for j, i in zip(*np.nonzero(mask)):
+        a, b, c, d = vid(i, j), vid(i + 1, j), vid(i + 1, j + 1), vid(i, j + 1)
+        lines.append(f"f {a}/{a}/1 {b}/{b}/1 {c}/{c}/1\nf {a}/{a}/1 {c}/{c}/1 {d}/{d}/1\n")
+    out = CANON / f"stain_cell_{k}.obj"
+    out.write_text("".join(lines))
+    return str(out)
+
+
+def _stain_record(rec, k, textured):
+    mat = sapien.render.RenderMaterial(base_color=[1, 1, 1, 1], roughness=0.35 if textured else 0.8)
+    mat.base_color_texture = sapien.render.RenderTexture2D(_stain_texture(textured))
+    return type(rec)(type="file", filename=_stain_quad(k), scale=(1, 1, 1), material=mat,
+                     pose=rec.pose * sapien.Pose([0, 0, 0.0004]), name=rec.name)
+
+
 def _match(name, obj_map):
     for k, v in obj_map.items():
         if name == k or (k.endswith("_") and name.startswith(k)):
@@ -217,9 +290,11 @@ def swap_visuals(obj_map, textured):
             # hidden goal markers still cast ray-traced shadows; shrink them to nothing
             for r in self.visual_records:
                 r.radius, r.scale = 1e-5, (1e-5,) * 3
-        elif keys:
+        elif keys and (textured or not obj_map.get("real_only")):  # real_only: A keeps the task's primitive
             self.visual_records = [_fit_record(r, keys[i % len(keys)], textured)
                                    for i, r in enumerate(self.visual_records)]
+        elif obj_map.get("stain") and name.startswith("dirt_"):
+            self.visual_records = [_stain_record(r, int(name.split("_")[1]), textured) for r in self.visual_records]
         elif textured:
             for r in self.visual_records:
                 m = _precision_material(r)
@@ -343,7 +418,8 @@ class RealismMixin:
                 continue
             tex, color, metallic, rough, trans = spec
             for obj in o._objs:
-                rb = obj.find_component_by_type(sapien.render.RenderBodyComponent)
+                ent = obj if hasattr(obj, "find_component_by_type") else obj.entity  # links hold physx components
+                rb = ent.find_component_by_type(sapien.render.RenderBodyComponent)
                 if rb is None:
                     continue
                 for shape in rb.render_shapes:
