@@ -1,0 +1,81 @@
+\begin{table*}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}l c cccc cc cccc cccc cc@{}}
+\toprule
+ & \multicolumn{17}{c}{PickCube} \\
+\cmidrule(l){2-18}
+ & Sim & \multicolumn{4}{c}{$Z$} & \multicolumn{2}{c}{$\rho_0$} & \multicolumn{4}{c}{$T_\text{p}$} & \multicolumn{4}{c}{$T_\text{c}$} & \multicolumn{2}{c}{$R$} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-8}\cmidrule(lr){9-12}\cmidrule(lr){13-16}\cmidrule(lr){17-18}
+Method & -- & tex. & +table & +light & +RT & $\times$1.5 & $\times$2 & $\mu{\times}0.5$ & $\mu{\times}0.25$ & $m{\times}2$ & $m{\times}5$ & 100\,ms & 200\,ms & $K{\times}0.7$ & $K{\times}1.5$ & $\times$1.5 & $\times$2.5 \\
+\midrule
+SFT & 40 & 10 & 2 & 4 & 0 & 24 & 16 & 40 & 40 & 38 & 28 & 42 & 2 & 14 & 10 & 26 & 8 \\
+\midrule
+Offline distill. & 94 & 56 & 12 & 12 & 0 & 90 & 64 & 94 & 94 & 92 & 84 & 58 & 8 & 80 & 20 & 92 & 66 \\
+Offline distill. (no retry) & 96 & 62 & 4 & 22 & 0 & 84 & 56 & 96 & 96 & 94 & 88 & 56 & 8 & 58 & 16 & 94 & 64 \\
+Offline distill. (planner) & 68 & 8 & 6 & 10 & 2 & 56 & 38 & 70 & 70 & 64 & 26 & 34 & 14 & 22 & 48 & 52 & 30 \\
+DAgger & 94 & 0 & 0 & 0 & 0 & 86 & 68 & 96 & 96 & 94 & 88 & 82 & 14 & 48 & 38 & 92 & 84 \\
+\midrule
+FPO++ & 94 & 66 & 38 & 62 & 0 & 78 & 64 & 98 & 98 & 98 & 82 & 72 & 12 & 82 & 28 & 86 & 64 \\
+QF3 & 82 & 56 & 6 & 28 & 0 & 68 & 42 & 90 & 90 & 76 & 68 & 60 & 20 & 54 & 12 & 70 & 46 \\
+\midrule
+Residual & 88 & 60 & 62 & 74 & 0 & 76 & 52 & 90 & 90 & 92 & 74 & 76 & 44 & 46 & 46 & 84 & 70 \\
+IQL steering & 52 & 8 & 4 & 8 & 0 & 32 & 18 & 50 & 50 & 40 & 26 & 28 & 0 & 16 & 14 & 28 & 14 \\
+RFT + steering & 42 & 12 & 14 & 30 & 0 & 20 & 14 & 46 & 46 & 34 & 18 & 36 & 10 & 12 & 16 & 28 & 14 \\
+Steering w/ QF3 critic$^\dagger$ & 52 & 16 & 4 & 12 & 0 & 30 & 20 & 54 & 54 & 52 & 24 & 32 & 10 & 14 & 16 & 30 & 14 \\
+\bottomrule
+\end{tabular}
+\\[4pt]
+\begin{tabular}{@{}l c cccc cc cccc cccc cc@{}}
+\toprule
+ & \multicolumn{17}{c}{StackCube} \\
+\cmidrule(l){2-18}
+ & Sim & \multicolumn{4}{c}{$Z$} & \multicolumn{2}{c}{$\rho_0$} & \multicolumn{4}{c}{$T_\text{p}$} & \multicolumn{4}{c}{$T_\text{c}$} & \multicolumn{2}{c}{$R$} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-8}\cmidrule(lr){9-12}\cmidrule(lr){13-16}\cmidrule(lr){17-18}
+Method & -- & tex. & +table & +light & +RT & $\times$1.5 & $\times$2 & $\mu{\times}0.5$ & $\mu{\times}0.25$ & $m{\times}2$ & $m{\times}5$ & 100\,ms & 200\,ms & $K{\times}0.7$ & $K{\times}1.5$ & $\times$1.5 & $\times$2.5 \\
+\midrule
+SFT & 44 & 0 & 0 & 0 & 0 & 18 & 12 & 38 & 26 & 42 & 38 & 20 & 0 & 8 & 14 & 42 & 34 \\
+\midrule
+Offline distill. & 64 & 0 & 0 & 0 & 0 & 38 & 14 & 50 & 34 & 56 & 52 & 34 & 8 & 10 & 28 & 62 & 46 \\
+Offline distill. (no retry) & 64 & 0 & 0 & 0 & 0 & 26 & 14 & 46 & 32 & 62 & 60 & 30 & 10 & 4 & 10 & 64 & 56 \\
+Offline distill. (planner) & 58 & 0 & 0 & 0 & 0 & 12 & 10 & 44 & 26 & 54 & 50 & 32 & 2 & 20 & 14 & 52 & 40 \\
+DAgger & 80 & 0 & 0 & 0 & 0 & 42 & 18 & 66 & 50 & 76 & 76 & 64 & 4 & 14 & 38 & 76 & 58 \\
+\midrule
+FPO++ & 84 & 0 & 0 & 0 & 0 & 40 & 16 & 46 & 30 & 80 & 70 & 30 & 12 & 38 & 8 & 76 & 48 \\
+QF3 & 90 & 0 & 0 & 0 & 0 & 64 & 28 & 82 & 68 & 86 & 86 & 62 & 26 & 52 & 32 & 86 & 60 \\
+\midrule
+Residual & 82 & 0 & 0 & 0 & 0 & 50 & 22 & 56 & 30 & 80 & 80 & 70 & 30 & 60 & 56 & 80 & 54 \\
+IQL steering & 50 & 0 & 0 & 0 & 0 & 26 & 10 & 40 & 26 & 44 & 40 & 24 & 10 & 10 & 16 & 48 & 36 \\
+RFT + steering & 56 & 0 & 0 & 0 & 0 & 26 & 6 & 44 & 22 & 56 & 46 & 38 & 16 & 12 & 8 & 48 & 24 \\
+Steering w/ QF3 critic$^\dagger$ & 78 & 0 & 0 & 0 & 0 & 40 & 18 & 66 & 42 & 84 & 78 & 60 & 20 & 50 & 50 & 74 & 62 \\
+\bottomrule
+\end{tabular}
+\\[4pt]
+\begin{tabular}{@{}l c cccc cc cccc cccc cc@{}}
+\toprule
+ & \multicolumn{17}{c}{PullCubeTool} \\
+\cmidrule(l){2-18}
+ & Sim & \multicolumn{4}{c}{$Z$} & \multicolumn{2}{c}{$\rho_0$} & \multicolumn{4}{c}{$T_\text{p}$} & \multicolumn{4}{c}{$T_\text{c}$} & \multicolumn{2}{c}{$R$} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-8}\cmidrule(lr){9-12}\cmidrule(lr){13-16}\cmidrule(lr){17-18}
+Method & -- & tex. & +table & +light & +RT & $\times$1.5 & $\times$2 & $\mu{\times}0.5$ & $\mu{\times}0.25$ & $m{\times}2$ & $m{\times}5$ & 100\,ms & 200\,ms & $K{\times}0.7$ & $K{\times}1.5$ & $\times$1.5 & $\times$2.5 \\
+\midrule
+SFT & 40 & 40 & 0 & 0 & 0 & 18 & 20 & 40 & 46 & 40 & 0 & 20 & 2 & 0 & 0 & 14 & 4 \\
+\midrule
+Offline distill. & 92 & 92 & 2 & 4 & 6 & 50 & 32 & 92 & 88 & 86 & 14 & 16 & 0 & 0 & 4 & 6 & 0 \\
+Offline distill. (no retry) & 84 & 76 & 4 & 2 & 0 & 42 & 36 & 84 & 88 & 84 & 8 & 24 & 6 & 0 & 4 & 14 & 0 \\
+Offline distill. (planner) & 28 & 18 & 0 & 0 & 0 & 8 & 14 & 32 & 34 & 38 & 10 & 2 & 0 & 0 & 0 & 10 & 4 \\
+DAgger & 94 & 80 & 0 & 2 & 0 & 60 & 34 & 88 & 84 & 82 & 4 & 22 & 6 & 0 & 32 & 2 & 0 \\
+\midrule
+FPO++ & 86 & 88 & 14 & 8 & 14 & 46 & 32 & 84 & 84 & 86 & 68 & 14 & 26 & 0 & 20 & 62 & 8 \\
+QF3 & 88 & 90 & 24 & 30 & 2 & 48 & 30 & 90 & 84 & 88 & 62 & 46 & 8 & 8 & 8 & 28 & 4 \\
+\midrule
+Residual & 96 & 94 & 20 & 16 & 0 & 62 & 42 & 94 & 94 & 86 & 58 & 66 & 14 & 2 & 26 & 12 & 0 \\
+IQL steering & 44 & 34 & 0 & 0 & 4 & 14 & 16 & 40 & 48 & 38 & 2 & 12 & 6 & 0 & 2 & 8 & 2 \\
+RFT + steering & 48 & 44 & 0 & 2 & 0 & 18 & 20 & 52 & 58 & 42 & 0 & 8 & 4 & 0 & 6 & 10 & 0 \\
+Steering w/ QF3 critic$^\dagger$ & 66 & 58 & 0 & 0 & 2 & 20 & 24 & 66 & 68 & 60 & 16 & 32 & 4 & 0 & 6 & 24 & 4 \\
+\bottomrule
+\end{tabular}
+\caption{Preliminary success rates (\%), per task, of a small flow policy post-trained in $\mathcal{M}_\text{sim}$ by each method, with one POMDP component perturbed at a time (Table~\ref{tab:tasks}). Sim: nominal simulator. $Z$: cumulative appearance changes towards the visually realistic counterpart (tex.: scanned object textures; +table: real tabletop; +light: HDR environment light; +RT: ray-traced rendering). $\rho_0$: object spawn offsets scaled. $T_\text{p}$: object friction $\mu$ or mass $m$ scaled. $T_\text{c}$: action latency (at 20\,Hz control) or controller gain $K$ scaled. $R$: success criterion tightened by the factor (PickCube goal radius and StackCube alignment tolerance divided by it, PullCubeTool required pull distance multiplied by it). 50 episodes per task and cell, the same initial states in every column (s.e.\ $\le$ 7 per task). Offline distill.: the SFT policy fine-tuned on 1000 episodes of the privileged scripted expert that also provides DAgger's corrections; (no retry): only its episodes without a re-planned (retried) subtask, i.e. without recovery behavior; (planner): 1000 open-loop motion-planner demos instead. IQL steering: the frozen SFT policy steered at test time by the Q-gradient of a visual critic trained with IQL on oracle-corrected and SFT rollouts (V-GPS-style). RFT + steering: the policy fine-tuned on the successes of its own steered rollouts and deployed with the steering of a visual critic that evaluates the steered policy. $^\dagger$The frozen SFT policy steered by the privileged critic of the QF3 run (an upper bound, not deployable).}
+\label{tab:prelim-tasks}
+\end{table*}

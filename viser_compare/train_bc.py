@@ -1,10 +1,18 @@
 """1a: flow behavioral cloning on human-like demos (optionally proprio-history conditioned), evaluated in variant A.
 
+--init <SFT checkpoint>: offline distillation (teacher-student, privileged knowledge enters as data): the SFT policy
+(its weights, normalizers and history setting) fine-tuned on --demos episodes of the privileged human-like oracle
+(human_oracle.py, the expert DAgger's takeovers use), the SFT's own demos included.
+--clean: only the oracle's retry-free demos (fp.data.is_clean: no re-planned subtask), i.e. without recovery behavior.
+--demo-root demos_mp: motion-planner demos instead (make_mp_demos.sh: pure planning, open loop, no retries).
+
 Usage: train_bc.py <Task>-v1 --demos 200 [--history 0] [--steps 100000] [--seed 0] [--wandb]
+       train_bc.py <Task>-v1 --init rl_runs/fp/<SFT run>/ckpt_50000.pt --demos 1000 --steps 120000 --lr 1e-4
 Saves rl_runs/fp/<run>/ckpt_<step>.pt and eval.csv (success rate of the EMA policy on EVAL episodes).
 """
 import argparse
 import csv
+import ctypes
 import sys
 import time
 from pathlib import Path
@@ -15,7 +23,7 @@ import torch
 ROOT = Path(__file__).parent
 sys.path.insert(0, str(ROOT))
 from fp.agent import EXEC_STEPS, PolicyAgent  # noqa: E402
-from fp.data import DemoDataset  # noqa: E402
+from fp.data import CAMS, DemoDataset  # noqa: E402
 from fp.policy import EMA  # noqa: E402
 from fp.rollout import Rollout  # noqa: E402
 
@@ -35,16 +43,34 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--name", default=None)
     ap.add_argument("--wandb", action="store_true")
+    ap.add_argument("--no-pin", action="store_true", help="images in pageable CPU memory (less RAM than pinned)")
+    ap.add_argument("--init", default=None, help="SFT checkpoint to fine-tune (offline distillation)")
+    ap.add_argument("--clean", action="store_true", help="retry-free oracle demos only (no recovery behavior)")
+    ap.add_argument("--demo-root", default="demos_human", choices=["demos_human", "demos_mp"])
     ap.add_argument("--prune-ckpts", action="store_true", help="keep only the best-success and the latest checkpoint")
     a = ap.parse_args()
     torch.manual_seed(a.seed)
     np.random.seed(a.seed)
-    name = a.name or f"{a.task.replace('-v1', '')}_bc_d{a.demos}_h{a.history}_s{a.seed}"
+    init = None
+    if a.init:
+        agent, init = PolicyAgent.load(a.init)
+        a.history, a.history_interval = init["args"]["history"], init["args"]["history_interval"]
+    task = a.task.replace('-v1', '')
+    tag = ("clean" if a.clean else "") + ("mp" if a.demo_root == "demos_mp" else "")
+    name = a.name or (f"{task}_distill{tag}_n{a.demos}_d{init['args']['demos']}_h{a.history}_s{a.seed}" if init else
+                      f"{task}_bc{tag}_d{a.demos}_h{a.history}_s{a.seed}")
     out = ROOT / "rl_runs" / "fp" / name
     out.mkdir(parents=True, exist_ok=True)
 
-    data = DemoDataset(a.task, "train", a.demos, history=a.history, history_interval=a.history_interval)
-    agent = PolicyAgent.build(data, history=a.history)
+    data = DemoDataset(a.task, "train", a.demos, history=a.history, history_interval=a.history_interval,
+                       norms=agent.norms if init else None, pin=not a.no_pin, clean=a.clean,
+                       root=a.demo_root)  # fine-tuning keeps the SFT's normalizers
+    for t in data.trajs:  # the dataset holds its own copy of the images: drop the loaded ones (RAM)
+        for c in CAMS:
+            t.pop(c, None)
+    ctypes.CDLL("libc.so.6").malloc_trim(0)  # hand the freed heap back to the OS
+    if not init:
+        agent = PolicyAgent.build(data, history=a.history)
     ema = EMA(agent.policy)
     opt = torch.optim.AdamW(agent.policy.parameters(), lr=a.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, a.steps)

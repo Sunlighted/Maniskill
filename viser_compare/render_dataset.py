@@ -1,6 +1,8 @@
 """Render the policy's observations for stored demos (collect_human.py) from their env_states, batched on GPU.
 
 Usage: render_dataset.py <traj.h5> [--episodes 1000] [--variant A] [--num-envs 250]
+       render_dataset.py <traj.h5> --start 1000 --clean --episodes 200 --out obs_A_clean_extra.h5
+       (--start: skip the first episodes of the pool; --clean: retry-free ones only, fp.data.is_clean)
 Writes <traj dir>/obs_<variant>.h5 with, per traj_k: base_camera / hand_camera (T+1, 128, 128, 3) uint8 and proprio
 (T+1, D) float32 = ManiSkill's non-privileged rgb-mode state (agent qpos/qvel + extra: TCP pose, goal for PickCube).
 The privileged state stays in the trajectory file ("obs", state mode).
@@ -45,9 +47,20 @@ def main():
     ap.add_argument("--episodes", type=int, default=None)
     ap.add_argument("--variant", default="A")
     ap.add_argument("--num-envs", type=int, default=250)
+    ap.add_argument("--start", type=int, default=0)
+    ap.add_argument("--clean", action="store_true")
+    ap.add_argument("--out", default=None, help="file name in the trajectory's directory (default obs_<variant>.h5)")
     a = ap.parse_args()
     meta = json.load(open(a.h5.replace(".h5", ".json")))
-    episodes = meta["episodes"][: a.episodes]
+    out = Path(a.h5).parent / (a.out or f"obs_{a.variant}.h5")
+    if a.out and out.exists():
+        sys.exit(f"{out} exists")
+    episodes = meta["episodes"][a.start:]
+    if a.clean:
+        from fp.data import is_clean
+
+        episodes = [e for e in episodes if is_clean(e)]
+    episodes = episodes[: a.episodes]
     n = min(a.num_envs, len(episodes))
     if a.variant != "A":
         import gpu_rt
@@ -58,7 +71,6 @@ def main():
     env = make_env(meta["env_info"]["env_id"].replace("Daily-v1", "-v1"), a.variant, daily=True, num_envs=n, obs_mode="rgb", sim_backend="gpu",
                    control_mode="pd_ee_delta_pose", sensor_configs=shader_config(a.variant))
     env.reset(seed=0)
-    out = Path(a.h5).parent / f"obs_{a.variant}.h5"
     fin = h5py.File(a.h5)
     with h5py.File(out, "w") as fout:
         for c0 in range(0, len(episodes), n):

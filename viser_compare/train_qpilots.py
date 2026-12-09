@@ -9,7 +9,10 @@ make_universal_guidance_fn):
       v     <- v + coeff ||v|| / ||g|| g                       (gradient rescaled to the base velocity's norm)
   The repo's MFM flow-map posterior (IWAE over K samples) needs a distilled flow map and is not ported.
 
-Critic: online rounds as in the repo (MC-return critic on a growing replay of steered rollouts):
+Critic: online rounds as in the repo (a critic refit on a growing replay of steered rollouts; the policy is never
+updated). --critic-loss mc (the repo): Q_priv regressed on Monte-Carlo chunk returns, i.e. Q of the behavior policy;
+iql: IQL (Kostrikov et al. 2022) on the chunk transitions, Q(s, a) <- r + gamma^E V(s'), V(s) the --expectile
+expectile of the target Q(s, a) over the data's actions, approximating the best in-support action values:
   round r: collect --rollouts episodes with the steered policy (coeff --collect-coeff, round 0 = SFT) plus Gaussian
   noise on the executed part of the normalized chunk (--expl-noise, action coverage for the critic's gradient);
   fit Q_priv(s_priv, a) on Monte-Carlo chunk returns of all rollouts so far; distill Q_vis(SFT features, a) <- Q_priv
@@ -26,16 +29,82 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from torch.nn import functional as F
 
 ROOT = Path(__file__).parent
 sys.path.insert(0, str(ROOT))
 from fp.agent import ACT_DIM, EXEC_STEPS, PolicyAgent  # noqa: E402
-from fp.critic import GAMMA, QModel, act_norm_chunk, chunk_transitions  # noqa: E402
+from fp.critic import GAMMA, QModel, ValueModel, act_norm_chunk, chunk_transitions  # noqa: E402
 from fp.data import Normalizer  # noqa: E402
 from fp.rollout import EVAL_SEED, Rollout  # noqa: E402
 from train_bon import Critic, fit  # noqa: E402
+from train_iter import Takeover  # noqa: E402
 
 COLLECT_SEED = 5 * 10 ** 7
+
+
+def steered_sample(pol, f, s_in, critic, coeff, stop_grad_velocity=False):
+    """Euler flow of `pol` from N(0, I) with Q-gradient steering (critic(s_in, executed chunk) -> (B,) values);
+    s_in: the critic's state input (privileged state or the policy's features)."""
+    K, E = pol.flow_steps, EXEC_STEPS * ACT_DIM
+    x = torch.randn(len(f), pol.act_dim, device=f.device)
+    for i in range(K):
+        t = torch.full((len(f), 1), i / K, device=f.device)
+        if i == 0 or coeff == 0 or critic is None:
+            with torch.no_grad():
+                v = pol.field(f, x, t, None)
+        else:
+            with torch.enable_grad():
+                xg = x.detach().requires_grad_(True)
+                v = pol.field(f, xg, t, None)
+                x1 = xg + (1 - t) * (v.detach() if stop_grad_velocity else v)
+                g, = torch.autograd.grad(critic(s_in, x1[:, :E]).sum(), xg)
+            v = v.detach()
+            g = g * (v.norm(dim=1, keepdim=True) / (g.norm(dim=1, keepdim=True) + 1e-8))
+            v = v + coeff * g
+        x = x + v / K
+    return x.detach()
+
+
+class QMean(torch.nn.Module):
+    """(s, a) -> (B,) mean of a QModel ensemble (the online net)."""
+
+    def __init__(self, q):
+        super().__init__()
+        self.q = q
+
+    def forward(self, s, a):
+        return self.q(s, a).mean(0)
+
+
+def fit_iql(P, A, R, NP, D, steps, expectile, batch=512, lr=3e-4, heads=2, log=None, tag=""):
+    """IQL critic on chunk transitions (all tensors on one device, actions normalized)."""
+    q = QModel(P.shape[1], A.shape[1], n=heads, width=512, depth=3).to(P.device)
+    v = ValueModel(P.shape[1], n=1).to(P.device)
+    oq = torch.optim.AdamW(q.net.parameters(), lr=lr, weight_decay=1e-4)
+    ov = torch.optim.AdamW(v.parameters(), lr=lr, weight_decay=1e-4)
+    g = GAMMA ** EXEC_STEPS
+    for k in range(steps):
+        i = torch.randint(len(P), (batch,), device=P.device)
+        s, a = P[i], A[i]
+        with torch.no_grad():
+            u = q(s, a, target=True).min(0).values
+        u = u - v(s)
+        lv = (torch.abs(expectile - (u < 0).float()) * u ** 2).mean()
+        ov.zero_grad(set_to_none=True)
+        lv.backward()
+        ov.step()
+        with torch.no_grad():
+            y = R[i] + g * (1 - D[i]) * v(NP[i])
+        lq = F.mse_loss(q(s, a), y.expand(heads, -1))
+        oq.zero_grad(set_to_none=True)
+        lq.backward()
+        oq.step()
+        q.update_target()
+        if log and (k + 1) % 5000 == 0:
+            log(f"{tag} step {k + 1}: q mse {lq.item():.5f}  v expectile loss {lv.item():.5f}  "
+                f"mean V {v(s).mean().item():.3f}")
+    return QMean(q)
 
 
 def main():
@@ -45,14 +114,27 @@ def main():
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--rollouts", type=int, default=300, help="episodes collected per round")
     ap.add_argument("--expl-noise", type=float, default=0.1, help="std of the noise on the executed normalized chunk")
+    ap.add_argument("--expl-noise-mix", type=float, nargs="*", default=None,
+                    help="collection noise std drawn per episode from these levels (overrides --expl-noise when "
+                         "collecting): near-base successes plus off-support exploration for the critic")
+    ap.add_argument("--oracle-p", type=float, default=0.0,
+                    help="V-GPS-style data: in this fraction of the collected episodes the privileged oracle takes "
+                         "over at a random step (train_iter.Takeover, as in DAgger); only the critic sees the data")
     ap.add_argument("--collect-coeff", type=float, default=0.05, help="steering coeff of the rollouts from round 1")
     ap.add_argument("--collect-critic", default="priv", choices=["priv", "vis"])
     ap.add_argument("--coeffs", type=float, nargs="*", default=[0.02, 0.05, 0.1, 0.2])
     ap.add_argument("--critic-ckpt", default=None,
                     help="eval only: steer with a trained QF3 critic (critic.pt, Q_priv) instead of fitting one")
     ap.add_argument("--stop-grad-velocity", action="store_true", help="g = grad of Q at x1_hat (no field Jacobian)")
+    ap.add_argument("--critic-loss", default="mc", choices=["mc", "iql"])
+    ap.add_argument("--expectile", type=float, default=0.9, help="IQL expectile of V")
     ap.add_argument("--q-steps", type=int, default=30_000)
     ap.add_argument("--distill-steps", type=int, default=30_000)
+    ap.add_argument("--distill-noise", type=float, nargs="*", default=None,
+                    help="noise std levels on the SFT chunks for distillation (default: --expl-noise)")
+    ap.add_argument("--distill-data-frac", type=float, default=0.0,
+                    help="fraction of distillation inputs that are the data's executed chunks (oracle ones included), "
+                         "so Q_vis learns Q_priv's values off the SFT support too")
     ap.add_argument("--distill-samples", type=int, default=4, help="perturbed SFT chunks per state for distillation")
     ap.add_argument("--q-heads", type=int, default=5)
     ap.add_argument("--batch", type=int, default=512)
@@ -88,34 +170,20 @@ def main():
         with torch.autocast("cuda", dtype=torch.bfloat16):
             return pol.features(base.obs_batch(raw)).float()
 
-    def steered_sample(f, s_in, critic, coeff):
-        """Euler flow from N(0, I) with Q-gradient steering; s_in: the critic's state input (priv or features)."""
-        K = pol.flow_steps
-        x = torch.randn(len(f), pol.act_dim, device=dev)
-        for i in range(K):
-            t = torch.full((len(f), 1), i / K, device=dev)
-            if i == 0 or coeff == 0 or critic is None:
-                with torch.no_grad():
-                    v = pol.field(f, x, t, None)
-            else:
-                with torch.enable_grad():
-                    xg = x.detach().requires_grad_(True)
-                    v = pol.field(f, xg, t, None)
-                    x1 = xg + (1 - t) * (v.detach() if a.stop_grad_velocity else v)
-                    g, = torch.autograd.grad(critic(s_in, x1[:, :exec_dim]).sum(), xg)
-                v = v.detach()
-                g = g * (v.norm(dim=1, keepdim=True) / (g.norm(dim=1, keepdim=True) + 1e-8))
-                v = v + coeff * g
-            x = x + v / K
-        return x.detach()
+    def act_fn(critic_name, coeff, noise=0.0, mix=None):
+        std = {}
 
-    def act_fn(critic_name, coeff, noise=0.0):
         def act(raw, t):
             f = feats(raw)
             critic = q.get(critic_name)
             s_in = priv_norm(raw["priv"]) if critic_name == "priv" else f
-            x = steered_sample(f, s_in, critic, coeff)
-            if noise:
+            x = steered_sample(pol, f, s_in, critic, coeff, a.stop_grad_velocity)
+            if mix:
+                if t == 0:  # a new batch of episodes: one noise level per env
+                    lv = torch.tensor(mix, device=x.device)
+                    std["s"] = lv[torch.randint(len(lv), (len(x), 1), device=x.device)]
+                x[:, :exec_dim] += std["s"] * torch.randn_like(x[:, :exec_dim])
+            elif noise:
                 x[:, :exec_dim] += noise * torch.randn_like(x[:, :exec_dim])
             return base.act_norm.inv(x.view(len(x), -1, ACT_DIM)).clamp(-1, 1), f
         return act
@@ -133,15 +201,20 @@ def main():
             log(f"qf3 critic coeff {coeff}: success {rows[-1]['success']:.3f}")
         return
 
-    P, A, G, Fe = [], [], [], []
+    P, A, G, Fe, NP, Rw, Dn = [], [], [], [], [], [], []
     rows, t0 = [], time.time()
     for r in range(a.rounds):
         # ---- collect (round 0: SFT; later: steered by the current critic) and refit the critics on all rollouts
         coeff = a.collect_coeff if r > 0 else 0.0
-        res = rollout.run(act_fn(a.collect_critic, coeff, a.expl_noise), a.rollouts,
+        hook = Takeover(a.task, a.oracle_p, frac=(0.0, 0.6), seed=a.seed + 100 * r) if a.oracle_p else None
+        res = rollout.run(act_fn(a.collect_critic, coeff, a.expl_noise, a.expl_noise_mix), a.rollouts, step_hook=hook,
                           seed=COLLECT_SEED + 10 ** 5 * r + a.seed * 10 ** 4, exec_steps=EXEC_STEPS, record=True,
                           record_images=False)
         collect_success = float(res["success"].mean())
+        if a.oracle_p:
+            took = np.array([tr["expert"].any() for tr in res["trajs"]])
+            log(f"round {r}: oracle took over {took.mean():.2f} of the episodes, success with oracle "
+                f"{res['success'][took].mean():.3f}, without {res['success'][~took].mean():.3f}")
         for tr in res["trajs"]:
             c = chunk_transitions(tr)
             T = len(tr["actions"])
@@ -149,6 +222,9 @@ def main():
             A.append(c["act"])
             G.append((GAMMA ** (T - 1 - c["t"])) if tr["success"].any() else np.zeros(len(c["t"])))
             Fe.append(tr["extra"])
+            NP.append(c["next_priv"])
+            Rw.append(c["reward"])
+            Dn.append(c["done"])
         del res
         Pt = priv_norm(torch.as_tensor(np.concatenate(P), device=dev))
         At = act_norm_chunk(base.act_norm, torch.as_tensor(np.concatenate(A), device=dev))
@@ -162,15 +238,25 @@ def main():
             return Pt[i], At[i], Gt[i]
 
         q.clear()
-        q_priv = Critic(Pt.shape[1] + exec_dim, n=a.q_heads).to(dev)
-        q["priv"] = fit(q_priv, s_priv, a.q_steps, log=log, tag=f"r{r} Q_priv").eval().requires_grad_(False)
+        if a.critic_loss == "iql":
+            tens = lambda xs: torch.as_tensor(np.concatenate(xs), device=dev, dtype=torch.float32)
+            q_priv = fit_iql(Pt, At, tens(Rw), priv_norm(tens(NP)), tens(Dn), a.q_steps, a.expectile, a.batch,
+                             log=log, tag=f"r{r} IQL Q_priv")
+        else:
+            q_priv = fit(Critic(Pt.shape[1] + exec_dim, n=a.q_heads).to(dev), s_priv, a.q_steps, log=log,
+                         tag=f"r{r} Q_priv")
+        q["priv"] = q_priv.eval().requires_grad_(False)
 
         def s_vis():
             i = torch.randint(len(Pt), (a.batch // a.distill_samples,), device=dev)
             n = a.distill_samples
             with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
                 x = pol.sample(None, feat=Ft[i].repeat_interleave(n, 0)).float()[:, :exec_dim]
-            x = x + a.expl_noise * torch.randn_like(x)
+            lv = torch.tensor(a.distill_noise or [a.expl_noise], device=dev)
+            x = x + lv[torch.randint(len(lv), (len(x), 1), device=dev)] * torch.randn_like(x)
+            if a.distill_data_frac:
+                m = torch.rand(len(x), device=dev) < a.distill_data_frac
+                x = torch.where(m[:, None], At[i].repeat_interleave(n, 0), x)
             with torch.no_grad():
                 y = q_priv(Pt[i].repeat_interleave(n, 0), x)
             return Ft[i].repeat_interleave(n, 0), x, y

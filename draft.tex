@@ -1,0 +1,837 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{times}
+
+% numbers option provides compact numerical references in the text. 
+\usepackage[numbers]{natbib}
+\usepackage{multicol}
+\usepackage[bookmarks=true]{hyperref}
+\usepackage{amsmath,amsfonts,bm}
+
+% Mark sections of captions for referring to divisions of figures
+\newcommand{\figleft}{{\em (Left)}}
+\newcommand{\figcenter}{{\em (Center)}}
+\newcommand{\figright}{{\em (Right)}}
+\newcommand{\figtop}{{\em (Top)}}
+\newcommand{\figbottom}{{\em (Bottom)}}
+\newcommand{\captiona}{{\em (a)}}
+\newcommand{\captionb}{{\em (b)}}
+\newcommand{\captionc}{{\em (c)}}
+\newcommand{\captiond}{{\em (d)}}
+
+% Highlight a newly defined term
+\newcommand{\newterm}[1]{{\bf #1}}
+
+
+% Figure reference, lower-case.
+\def\figref#1{figure~\ref{#1}}
+% Figure reference, capital. For start of sentence
+\def\Figref#1{Figure~\ref{#1}}
+\def\twofigref#1#2{figures \ref{#1} and \ref{#2}}
+\def\quadfigref#1#2#3#4{figures \ref{#1}, \ref{#2}, \ref{#3} and \ref{#4}}
+% Section reference, lower-case.
+\def\secref#1{section~\ref{#1}}
+% Section reference, capital.
+\def\Secref#1{Section~\ref{#1}}
+% Reference to two sections.
+\def\twosecrefs#1#2{sections \ref{#1} and \ref{#2}}
+% Reference to three sections.
+\def\secrefs#1#2#3{sections \ref{#1}, \ref{#2} and \ref{#3}}
+% Reference to an equation, lower-case.
+\def\eqref#1{equation~\ref{#1}}
+% Reference to an equation, upper case
+\def\Eqref#1{Equation~\ref{#1}}
+% A raw reference to an equation---avoid using if possible
+\def\plaineqref#1{\ref{#1}}
+% Reference to a chapter, lower-case.
+\def\chapref#1{chapter~\ref{#1}}
+% Reference to an equation, upper case.
+\def\Chapref#1{Chapter~\ref{#1}}
+% Reference to a range of chapters
+\def\rangechapref#1#2{chapters\ref{#1}--\ref{#2}}
+% Reference to an algorithm, lower-case.
+\def\algref#1{algorithm~\ref{#1}}
+% Reference to an algorithm, upper case.
+\def\Algref#1{Algorithm~\ref{#1}}
+\def\twoalgref#1#2{algorithms \ref{#1} and \ref{#2}}
+\def\Twoalgref#1#2{Algorithms \ref{#1} and \ref{#2}}
+% Reference to a part, lower case
+\def\partref#1{part~\ref{#1}}
+% Reference to a part, upper case
+\def\Partref#1{Part~\ref{#1}}
+\def\twopartref#1#2{parts \ref{#1} and \ref{#2}}
+
+\def\ceil#1{\lceil #1 \rceil}
+\def\floor#1{\lfloor #1 \rfloor}
+\def\1{\bm{1}}
+\newcommand{\train}{\mathcal{D}}
+\newcommand{\valid}{\mathcal{D_{\mathrm{valid}}}}
+\newcommand{\test}{\mathcal{D_{\mathrm{test}}}}
+
+\def\eps{{\epsilon}}
+
+
+% Random variables
+\def\reta{{\textnormal{$\eta$}}}
+\def\ra{{\textnormal{a}}}
+\def\rb{{\textnormal{b}}}
+\def\rc{{\textnormal{c}}}
+\def\rd{{\textnormal{d}}}
+\def\re{{\textnormal{e}}}
+\def\rf{{\textnormal{f}}}
+\def\rg{{\textnormal{g}}}
+\def\rh{{\textnormal{h}}}
+\def\ri{{\textnormal{i}}}
+\def\rj{{\textnormal{j}}}
+\def\rk{{\textnormal{k}}}
+\def\rl{{\textnormal{l}}}
+% rm is already a command, just don't name any random variables m
+\def\rn{{\textnormal{n}}}
+\def\ro{{\textnormal{o}}}
+\def\rp{{\textnormal{p}}}
+\def\rq{{\textnormal{q}}}
+\def\rr{{\textnormal{r}}}
+\def\rs{{\textnormal{s}}}
+\def\rt{{\textnormal{t}}}
+\def\ru{{\textnormal{u}}}
+\def\rv{{\textnormal{v}}}
+\def\rw{{\textnormal{w}}}
+\def\rx{{\textnormal{x}}}
+\def\ry{{\textnormal{y}}}
+\def\rz{{\textnormal{z}}}
+
+% Random vectors
+\def\rvepsilon{{\mathbf{\epsilon}}}
+\def\rvtheta{{\mathbf{\theta}}}
+\def\rva{{\mathbf{a}}}
+\def\rvb{{\mathbf{b}}}
+\def\rvc{{\mathbf{c}}}
+\def\rvd{{\mathbf{d}}}
+\def\rve{{\mathbf{e}}}
+\def\rvf{{\mathbf{f}}}
+\def\rvg{{\mathbf{g}}}
+\def\rvh{{\mathbf{h}}}
+\def\rvu{{\mathbf{i}}}
+\def\rvj{{\mathbf{j}}}
+\def\rvk{{\mathbf{k}}}
+\def\rvl{{\mathbf{l}}}
+\def\rvm{{\mathbf{m}}}
+\def\rvn{{\mathbf{n}}}
+\def\rvo{{\mathbf{o}}}
+\def\rvp{{\mathbf{p}}}
+\def\rvq{{\mathbf{q}}}
+\def\rvr{{\mathbf{r}}}
+\def\rvs{{\mathbf{s}}}
+\def\rvt{{\mathbf{t}}}
+\def\rvu{{\mathbf{u}}}
+\def\rvv{{\mathbf{v}}}
+\def\rvw{{\mathbf{w}}}
+\def\rvx{{\mathbf{x}}}
+\def\rvy{{\mathbf{y}}}
+\def\rvz{{\mathbf{z}}}
+
+% Elements of random vectors
+\def\erva{{\textnormal{a}}}
+\def\ervb{{\textnormal{b}}}
+\def\ervc{{\textnormal{c}}}
+\def\ervd{{\textnormal{d}}}
+\def\erve{{\textnormal{e}}}
+\def\ervf{{\textnormal{f}}}
+\def\ervg{{\textnormal{g}}}
+\def\ervh{{\textnormal{h}}}
+\def\ervi{{\textnormal{i}}}
+\def\ervj{{\textnormal{j}}}
+\def\ervk{{\textnormal{k}}}
+\def\ervl{{\textnormal{l}}}
+\def\ervm{{\textnormal{m}}}
+\def\ervn{{\textnormal{n}}}
+\def\ervo{{\textnormal{o}}}
+\def\ervp{{\textnormal{p}}}
+\def\ervq{{\textnormal{q}}}
+\def\ervr{{\textnormal{r}}}
+\def\ervs{{\textnormal{s}}}
+\def\ervt{{\textnormal{t}}}
+\def\ervu{{\textnormal{u}}}
+\def\ervv{{\textnormal{v}}}
+\def\ervw{{\textnormal{w}}}
+\def\ervx{{\textnormal{x}}}
+\def\ervy{{\textnormal{y}}}
+\def\ervz{{\textnormal{z}}}
+
+% Random matrices
+\def\rmA{{\mathbf{A}}}
+\def\rmB{{\mathbf{B}}}
+\def\rmC{{\mathbf{C}}}
+\def\rmD{{\mathbf{D}}}
+\def\rmE{{\mathbf{E}}}
+\def\rmF{{\mathbf{F}}}
+\def\rmG{{\mathbf{G}}}
+\def\rmH{{\mathbf{H}}}
+\def\rmI{{\mathbf{I}}}
+\def\rmJ{{\mathbf{J}}}
+\def\rmK{{\mathbf{K}}}
+\def\rmL{{\mathbf{L}}}
+\def\rmM{{\mathbf{M}}}
+\def\rmN{{\mathbf{N}}}
+\def\rmO{{\mathbf{O}}}
+\def\rmP{{\mathbf{P}}}
+\def\rmQ{{\mathbf{Q}}}
+\def\rmR{{\mathbf{R}}}
+\def\rmS{{\mathbf{S}}}
+\def\rmT{{\mathbf{T}}}
+\def\rmU{{\mathbf{U}}}
+\def\rmV{{\mathbf{V}}}
+\def\rmW{{\mathbf{W}}}
+\def\rmX{{\mathbf{X}}}
+\def\rmY{{\mathbf{Y}}}
+\def\rmZ{{\mathbf{Z}}}
+
+% Elements of random matrices
+\def\ermA{{\textnormal{A}}}
+\def\ermB{{\textnormal{B}}}
+\def\ermC{{\textnormal{C}}}
+\def\ermD{{\textnormal{D}}}
+\def\ermE{{\textnormal{E}}}
+\def\ermF{{\textnormal{F}}}
+\def\ermG{{\textnormal{G}}}
+\def\ermH{{\textnormal{H}}}
+\def\ermI{{\textnormal{I}}}
+\def\ermJ{{\textnormal{J}}}
+\def\ermK{{\textnormal{K}}}
+\def\ermL{{\textnormal{L}}}
+\def\ermM{{\textnormal{M}}}
+\def\ermN{{\textnormal{N}}}
+\def\ermO{{\textnormal{O}}}
+\def\ermP{{\textnormal{P}}}
+\def\ermQ{{\textnormal{Q}}}
+\def\ermR{{\textnormal{R}}}
+\def\ermS{{\textnormal{S}}}
+\def\ermT{{\textnormal{T}}}
+\def\ermU{{\textnormal{U}}}
+\def\ermV{{\textnormal{V}}}
+\def\ermW{{\textnormal{W}}}
+\def\ermX{{\textnormal{X}}}
+\def\ermY{{\textnormal{Y}}}
+\def\ermZ{{\textnormal{Z}}}
+
+% Vectors
+\def\vzero{{\bm{0}}}
+\def\vone{{\bm{1}}}
+\def\vmu{{\bm{\mu}}}
+\def\vtheta{{\bm{\theta}}}
+\def\va{{\bm{a}}}
+\def\vb{{\bm{b}}}
+\def\vc{{\bm{c}}}
+\def\vd{{\bm{d}}}
+\def\ve{{\bm{e}}}
+\def\vf{{\bm{f}}}
+\def\vg{{\bm{g}}}
+\def\vh{{\bm{h}}}
+\def\vi{{\bm{i}}}
+\def\vj{{\bm{j}}}
+\def\vk{{\bm{k}}}
+\def\vl{{\bm{l}}}
+\def\vm{{\bm{m}}}
+\def\vn{{\bm{n}}}
+\def\vo{{\bm{o}}}
+\def\vp{{\bm{p}}}
+\def\vq{{\bm{q}}}
+\def\vr{{\bm{r}}}
+\def\vs{{\bm{s}}}
+\def\vt{{\bm{t}}}
+\def\vu{{\bm{u}}}
+\def\vv{{\bm{v}}}
+\def\vw{{\bm{w}}}
+\def\vx{{\bm{x}}}
+\def\vy{{\bm{y}}}
+\def\vz{{\bm{z}}}
+
+% Elements of vectors
+\def\evalpha{{\alpha}}
+\def\evbeta{{\beta}}
+\def\evepsilon{{\epsilon}}
+\def\evlambda{{\lambda}}
+\def\evomega{{\omega}}
+\def\evmu{{\mu}}
+\def\evpsi{{\psi}}
+\def\evsigma{{\sigma}}
+\def\evtheta{{\theta}}
+\def\eva{{a}}
+\def\evb{{b}}
+\def\evc{{c}}
+\def\evd{{d}}
+\def\eve{{e}}
+\def\evf{{f}}
+\def\evg{{g}}
+\def\evh{{h}}
+\def\evi{{i}}
+\def\evj{{j}}
+\def\evk{{k}}
+\def\evl{{l}}
+\def\evm{{m}}
+\def\evn{{n}}
+\def\evo{{o}}
+\def\evp{{p}}
+\def\evq{{q}}
+\def\evr{{r}}
+\def\evs{{s}}
+\def\evt{{t}}
+\def\evu{{u}}
+\def\evv{{v}}
+\def\evw{{w}}
+\def\evx{{x}}
+\def\evy{{y}}
+\def\evz{{z}}
+
+% Matrix
+\def\mA{{\bm{A}}}
+\def\mB{{\bm{B}}}
+\def\mC{{\bm{C}}}
+\def\mD{{\bm{D}}}
+\def\mE{{\bm{E}}}
+\def\mF{{\bm{F}}}
+\def\mG{{\bm{G}}}
+\def\mH{{\bm{H}}}
+\def\mI{{\bm{I}}}
+\def\mJ{{\bm{J}}}
+\def\mK{{\bm{K}}}
+\def\mL{{\bm{L}}}
+\def\mM{{\bm{M}}}
+\def\mN{{\bm{N}}}
+\def\mO{{\bm{O}}}
+\def\mP{{\bm{P}}}
+\def\mQ{{\bm{Q}}}
+\def\mR{{\bm{R}}}
+\def\mS{{\bm{S}}}
+\def\mT{{\bm{T}}}
+\def\mU{{\bm{U}}}
+\def\mV{{\bm{V}}}
+\def\mW{{\bm{W}}}
+\def\mX{{\bm{X}}}
+\def\mY{{\bm{Y}}}
+\def\mZ{{\bm{Z}}}
+\def\mBeta{{\bm{\beta}}}
+\def\mPhi{{\bm{\Phi}}}
+\def\mLambda{{\bm{\Lambda}}}
+\def\mSigma{{\bm{\Sigma}}}
+
+% Tensor
+\DeclareMathAlphabet{\mathsfit}{\encodingdefault}{\sfdefault}{m}{sl}
+\SetMathAlphabet{\mathsfit}{bold}{\encodingdefault}{\sfdefault}{bx}{n}
+\newcommand{\tens}[1]{\bm{\mathsfit{#1}}}
+\def\tA{{\tens{A}}}
+\def\tB{{\tens{B}}}
+\def\tC{{\tens{C}}}
+\def\tD{{\tens{D}}}
+\def\tE{{\tens{E}}}
+\def\tF{{\tens{F}}}
+\def\tG{{\tens{G}}}
+\def\tH{{\tens{H}}}
+\def\tI{{\tens{I}}}
+\def\tJ{{\tens{J}}}
+\def\tK{{\tens{K}}}
+\def\tL{{\tens{L}}}
+\def\tM{{\tens{M}}}
+\def\tN{{\tens{N}}}
+\def\tO{{\tens{O}}}
+\def\tP{{\tens{P}}}
+\def\tQ{{\tens{Q}}}
+\def\tR{{\tens{R}}}
+\def\tS{{\tens{S}}}
+\def\tT{{\tens{T}}}
+\def\tU{{\tens{U}}}
+\def\tV{{\tens{V}}}
+\def\tW{{\tens{W}}}
+\def\tX{{\tens{X}}}
+\def\tY{{\tens{Y}}}
+\def\tZ{{\tens{Z}}}
+
+
+% Graph
+\def\gA{{\mathcal{A}}}
+\def\gB{{\mathcal{B}}}
+\def\gC{{\mathcal{C}}}
+\def\gD{{\mathcal{D}}}
+\def\gE{{\mathcal{E}}}
+\def\gF{{\mathcal{F}}}
+\def\gG{{\mathcal{G}}}
+\def\gH{{\mathcal{H}}}
+\def\gI{{\mathcal{I}}}
+\def\gJ{{\mathcal{J}}}
+\def\gK{{\mathcal{K}}}
+\def\gL{{\mathcal{L}}}
+\def\gM{{\mathcal{M}}}
+\def\gN{{\mathcal{N}}}
+\def\gO{{\mathcal{O}}}
+\def\gP{{\mathcal{P}}}
+\def\gQ{{\mathcal{Q}}}
+\def\gR{{\mathcal{R}}}
+\def\gS{{\mathcal{S}}}
+\def\gT{{\mathcal{T}}}
+\def\gU{{\mathcal{U}}}
+\def\gV{{\mathcal{V}}}
+\def\gW{{\mathcal{W}}}
+\def\gX{{\mathcal{X}}}
+\def\gY{{\mathcal{Y}}}
+\def\gZ{{\mathcal{Z}}}
+
+% Sets
+\def\sA{{\mathbb{A}}}
+\def\sB{{\mathbb{B}}}
+\def\sC{{\mathbb{C}}}
+\def\sD{{\mathbb{D}}}
+% Don't use a set called E, because this would be the same as our symbol
+% for expectation.
+\def\sF{{\mathbb{F}}}
+\def\sG{{\mathbb{G}}}
+\def\sH{{\mathbb{H}}}
+\def\sI{{\mathbb{I}}}
+\def\sJ{{\mathbb{J}}}
+\def\sK{{\mathbb{K}}}
+\def\sL{{\mathbb{L}}}
+\def\sM{{\mathbb{M}}}
+\def\sN{{\mathbb{N}}}
+\def\sO{{\mathbb{O}}}
+\def\sP{{\mathbb{P}}}
+\def\sQ{{\mathbb{Q}}}
+\def\sR{{\mathbb{R}}}
+\def\sS{{\mathbb{S}}}
+\def\sT{{\mathbb{T}}}
+\def\sU{{\mathbb{U}}}
+\def\sV{{\mathbb{V}}}
+\def\sW{{\mathbb{W}}}
+\def\sX{{\mathbb{X}}}
+\def\sY{{\mathbb{Y}}}
+\def\sZ{{\mathbb{Z}}}
+
+% Entries of a matrix
+\def\emLambda{{\Lambda}}
+\def\emA{{A}}
+\def\emB{{B}}
+\def\emC{{C}}
+\def\emD{{D}}
+\def\emE{{E}}
+\def\emF{{F}}
+\def\emG{{G}}
+\def\emH{{H}}
+\def\emI{{I}}
+\def\emJ{{J}}
+\def\emK{{K}}
+\def\emL{{L}}
+\def\emM{{M}}
+\def\emN{{N}}
+\def\emO{{O}}
+\def\emP{{P}}
+\def\emQ{{Q}}
+\def\emR{{R}}
+\def\emS{{S}}
+\def\emT{{T}}
+\def\emU{{U}}
+\def\emV{{V}}
+\def\emW{{W}}
+\def\emX{{X}}
+\def\emY{{Y}}
+\def\emZ{{Z}}
+\def\emSigma{{\Sigma}}
+
+% entries of a tensor
+% Same font as tensor, without \bm wrapper
+\newcommand{\etens}[1]{\mathsfit{#1}}
+\def\etLambda{{\etens{\Lambda}}}
+\def\etA{{\etens{A}}}
+\def\etB{{\etens{B}}}
+\def\etC{{\etens{C}}}
+\def\etD{{\etens{D}}}
+\def\etE{{\etens{E}}}
+\def\etF{{\etens{F}}}
+\def\etG{{\etens{G}}}
+\def\etH{{\etens{H}}}
+\def\etI{{\etens{I}}}
+\def\etJ{{\etens{J}}}
+\def\etK{{\etens{K}}}
+\def\etL{{\etens{L}}}
+\def\etM{{\etens{M}}}
+\def\etN{{\etens{N}}}
+\def\etO{{\etens{O}}}
+\def\etP{{\etens{P}}}
+\def\etQ{{\etens{Q}}}
+\def\etR{{\etens{R}}}
+\def\etS{{\etens{S}}}
+\def\etT{{\etens{T}}}
+\def\etU{{\etens{U}}}
+\def\etV{{\etens{V}}}
+\def\etW{{\etens{W}}}
+\def\etX{{\etens{X}}}
+\def\etY{{\etens{Y}}}
+\def\etZ{{\etens{Z}}}
+
+% The true underlying data generating distribution
+\newcommand{\pdata}{p_{\rm{data}}}
+% The empirical distribution defined by the training set
+\newcommand{\ptrain}{\hat{p}_{\rm{data}}}
+\newcommand{\Ptrain}{\hat{P}_{\rm{data}}}
+% The model distribution
+\newcommand{\pmodel}{p_{\rm{model}}}
+\newcommand{\Pmodel}{P_{\rm{model}}}
+\newcommand{\ptildemodel}{\tilde{p}_{\rm{model}}}
+% Stochastic autoencoder distributions
+\newcommand{\pencode}{p_{\rm{encoder}}}
+\newcommand{\pdecode}{p_{\rm{decoder}}}
+\newcommand{\precons}{p_{\rm{reconstruct}}}
+
+\newcommand{\laplace}{\mathrm{Laplace}} % Laplace distribution
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Ls}{\mathcal{L}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\emp}{\tilde{p}}
+\newcommand{\lr}{\alpha}
+\newcommand{\reg}{\lambda}
+\newcommand{\rect}{\mathrm{rectifier}}
+\newcommand{\softmax}{\mathrm{softmax}}
+\newcommand{\sigmoid}{\sigma}
+\newcommand{\softplus}{\zeta}
+\newcommand{\KL}{D_{\mathrm{KL}}}
+\newcommand{\Var}{\mathrm{Var}}
+\newcommand{\standarderror}{\mathrm{SE}}
+\newcommand{\Cov}{\mathrm{Cov}}
+% Wolfram Mathworld says $L^2$ is for function spaces and $\ell^2$ is for vectors
+% But then they seem to use $L^2$ for vectors throughout the site, and so does
+% wikipedia.
+\newcommand{\normlzero}{L^0}
+\newcommand{\normlone}{L^1}
+\newcommand{\normltwo}{L^2}
+\newcommand{\normlp}{L^p}
+\newcommand{\normmax}{L^\infty}
+
+\newcommand{\parents}{Pa} % See usage in notation.tex. Chosen to match Daphne's book.
+
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+\DeclareMathOperator{\sign}{sign}
+\DeclareMathOperator{\Tr}{Tr}
+\let\ab\allowbreak
+
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{graphicx}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\usepackage{wasysym}
+\newcommand{\hi}{\CIRCLE}      % high sensitivity
+\newcommand{\md}{\LEFTcircle}  % medium
+\newcommand{\lo}{\Circle}      % low
+
+
+\pdfinfo{
+   /Author ()
+   /Title  (Which Sim-to-Real Gaps Matter? A POMDP Decomposition for Simulation-Based VLA Post-Training)
+   /Subject (Robotics: Science and Systems)
+   /Keywords (Sim-to-real transfer; vision-language-action models; POMDP; benchmark)
+}
+
+\begin{document}
+
+% paper title
+\title{Which Sim-to-Real Gaps Matter? A POMDP Decomposition for Simulation-Based VLA Post-Training}
+
+% You will get a Paper-ID when submitting a pdf file to the conference system
+\author{Author Names Omitted for Anonymous Review. Paper-ID [add your ID here]}
+
+%\author{\authorblockN{Michael Shell}
+%\authorblockA{School of Electrical and\\Computer Engineering\\
+%Georgia Institute of Technology\\
+%Atlanta, Georgia 30332--0250\\
+%Email: mshell@ece.gatech.edu}
+%\and
+%\authorblockN{Homer Simpson}
+%\authorblockA{Twentieth Century Fox\\
+%Springfield, USA\\
+%Email: homer@thesimpsons.com}
+%\and
+%\authorblockN{James Kirk\\ and Montgomery Scott}
+%\authorblockA{Starfleet Academy\\
+%San Francisco, California 96678-2391\\
+%Telephone: (800) 555--1212\\
+%Fax: (888) 555--1212}}
+
+
+% avoiding spaces at the end of the author lines is not a problem with
+% conference papers because we don't use \thanks or \IEEEmembership
+
+
+% for over three affiliations, or if they all won't fit within the width
+% of the page, use this alternative format:
+% 
+%\author{\authorblockN{Michael Shell\authorrefmark{1},
+%Homer Simpson\authorrefmark{2},
+%James Kirk\authorrefmark{3}, 
+%Montgomery Scott\authorrefmark{3} and
+%Eldon Tyrell\authorrefmark{4}}
+%\authorblockA{\authorrefmark{1}School of Electrical and Computer Engineering\\
+%Georgia Institute of Technology,
+%Atlanta, Georgia 30332--0250\\ Email: mshell@ece.gatech.edu}
+%\authorblockA{\authorrefmark{2}Twentieth Century Fox, Springfield, USA\\
+%Email: homer@thesimpsons.com}
+%\authorblockA{\authorrefmark{3}Starfleet Academy, San Francisco, California 96678-2391\\
+%Telephone: (800) 555--1212, Fax: (888) 555--1212}
+%\authorblockA{\authorrefmark{4}Tyrell Inc., 123 Replicant Street, Los Angeles, California 90210--4321}}
+
+
+\maketitle
+
+\begin{abstract}
+
+\end{abstract}
+
+\IEEEpeerreviewmaketitle
+
+\section{Introduction}
+\label{sec:intro}
+
+Generalist policies, such as vision-language-action models (VLAs), are becoming an important paradigm in robot learning due to their strong multi-task generalization and adaptation capabilities \citep{kim2024openvla, black2024pi_0}. Most VLAs are trained primarily on real-world human demonstrations. However, the high cost of human labor, difficulties in data collection, and limited data coverage make it challenging to achieve reliable performance on real-world tasks. Simulation provides a cost-effective alternative for VLA post-training due to its parallel data collection with access to privileged information, compensating for the limitations of real-world data. As a result, lots of recent work uses simulation to generate additional training data for VLAs \citep{maddukuri2025sim}, perform reinforcement learning (RL) post-training \citep{li2026simplevla}, or train auxiliary policies or critics to steer pretrained VLAs \citep{nakamoto2024steering, kim2026object}.
+
+However, these approaches face a long-standing challenge: the sim-to-real gap \citep{aljalbout2025reality}. Existing approaches, such as domain randomization and system identification \citep{tobin2017domain, chebotar2019closing}, have extensively studied how to reduce this gap. Nevertheless, these studies often consider distinct specific task and type of gaps, making their findings difficult to compare directly. We found that sim-to-real transfer is feasible, but it remains unclear which types of gaps are most critical for successful transfer in a given task. Without such an understanding, it is difficult to determine which gaps should be prioritized, making gap reduction inefficient and requiring substantial engineering effort. Disturbing or correcting all types of gaps uniformly requires substantial engineering effort and human labor, which may be unnecessary. Our key insight is that the sim-to-real gap should not be treated as a single, unified problem, and different transfer methods should not be expected to address different types of gaps equally well.
+
+In this work, we formulate real-world robotic tasks as partially observable Markov decision processes (POMDPs). Based on the individual components of a POMDP, we decompose the sim-to-real gap into four categories: the observation function $Z$, the transition dynamics $T$, the initial state distribution $\rho_0$, and the reward function $R$. Meanwhile, different approaches to training VLAs in simulation differ in where privileged information is incorporated and which components of the model are updated \citep{maddukuri2025sim, li2026simplevla, kim2026object}. We hypothesize that these design choices lead to different sensitivities to different types of sim-to-real gaps.
+
+To investigate this hypothesis, we provide both theoretical and empirical analyses. From a theoretical perspective, we derive performance bounds associated with different types of gaps and examine how the properties of these bounds inform potential solutions. Specifically, gaps in $Z$ and $\rho_0$ are primarily coverage problems, for which domain differences may be inferred from initial observations; gaps in $T$ are identification problems that require interaction with the target environment; and gaps in $R$ are objective mismatch problems that may require policy re-optimization.
+
+From an empirical perspective, we develop a controlled sim-to-sim benchmark based on ManiSkill3 \citep{tao2024maniskill3}, in which individual gap dimensions can be varied independently. The benchmark covers diverse robotic tasks representative of real-world manipulation, together with different types and magnitudes of sim-to-real gaps. By systematically controlling each gap dimension, we investigate how the sensitivity of different transfer methods varies across tasks, gap types, and gap magnitudes.
+
+Our theoretical and empirical findings motivate a new framework, Simulation-Conditioned Adaptive VLA, which selectively applies different adaptation mechanisms to address different types of gaps. Rather than attempting to correct all gaps through a single adaptation mechanism, we investigate whether gap-specific adaptation can improve transfer performance while reducing unnecessary adaptation and engineering effort.
+
+Our preliminary contributions are as follows:
+
+\begin{itemize}
+    \item \textbf{A formal framework and gap taxonomy.} We formulate the sim-to-real transfer problem within a POMDP framework and characterize different types of gaps through theoretical analysis.
+    \item \textbf{A sim-to-sim controlled benchmark.} We develop a sim-to-sim benchmark that enables independent and controllable variation of individual gap dimensions across diverse robotic tasks.
+    \item \textbf{A systematic empirical analysis.} We characterize the sensitivity of different VLA transfer methods to different gap types, task characteristics, and gap magnitudes.
+    \item \textbf{A gap-aware adaptation framework.} Guided by our theoretical and empirical findings, we propose a preliminary framework that selectively employs different adaptation mechanisms for different types of gaps.
+\end{itemize}
+
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Sim-to-real transfer}
+
+The sim-to-real gap has long been a challenge for policy generalization and reinforcement learning in robotics, and extensive work has tried to address it. Domain randomization trains more robust policies by perturbing simulator parameters, but its effectiveness depends on the choice of parameters and their randomization ranges \citep{tobin2017domain, peng2018sim, tiboni2023dropo}. System identification estimates simulator parameters from real-world data, but accurate estimation often requires sufficient real-world interaction \citep{ramos2019bayessim, chebotar2019closing}. Other approaches deploy simulation-trained policies directly on real robots and adapt them through further interaction \citep{jiang2024transic, levy2026simulation}. However, their effectiveness largely depends on the initial transfer performance, as low initial success rates can make subsequent adaptation difficult or even infeasible. Although these approaches provide different mechanisms for reducing or adapting to the sim-to-real gap, which types of gaps matter most for a given task and transfer method remains poorly understood. This makes it difficult to prioritize gap reduction efforts, leading to low efficiency for sim-to-real transfer. In this paper, we decompose the sim-to-real gap from a POMDP perspective and construct a controlled sim-to-sim benchmark covering diverse robotic tasks and gap types representative of real-world scenarios. We systematically study the sensitivity of different transfer methods to individual gap types to inform more targeted and efficient sim-to-real transfer.
+
+\subsection{VLA post-training in simulation}
+
+Despite their strong generalization capabilities, pretrained VLAs often require further post-training on downstream tasks to achieve reliable performance. Due to the high cost of real-world data collection, recent work leverages simulation for post-training, especially for RL-based approaches. Existing methods can be broadly categorized into three groups: (1) \textit{Teacher-student distillation}, which generates expert trajectories or collects trajectories containing recovery behaviors through DAgger in simulation, and combines them with real-world demonstrations to fine-tune VLAs \citep{chen2020learning, ankile2025imitation, maddukuri2025sim, xu2026expertgen}. (2) \textit{Direct RL training}, which directly optimizes VLAs through RL in GPU-parallelized simulation environments \citep{pinto2017asymmetric, li2026simplevla, shi2026beyond}. (3) \textit{Auxiliary modules for policy correction or steering}. Given the inference latency and computational cost of directly fine-tuning VLAs, several approaches instead freeze the pretrained VLA and train auxiliary modules in simulation to correct or steer its behavior, with representative examples including residual policy learning and policy steering \citep{kim2026object, nakamoto2024steering, ruan2026qpilots}. The three groups differ in how they use simulation data, incorporate privileged information, and update policy components, potentially leading to different sensitivities to different types of sim-to-real gaps. We systematically examine these differences in the following sections.
+
+\subsection{Analyzing Sim-to-Real Gaps}
+
+The simulation lemma provides a theoretical foundation for analyzing the effect of sim-to-real gaps on policy performance \citep{kearns2002near, lobel2024optimal}. Subsequent work refines per-step error bounds into bounds that account for the policy occupancy measure \citep{ma2023learning}. Recently, \citet{jin2026grounding} investigate how different simulation design factors affect zero-shot sim-to-real transfer of VLAs in robotic manipulation and quantify their impact on transfer performance. However, their analysis relies primarily on real-world evaluations and lacks a controlled benchmark in which individual gap types and magnitudes can be varied independently. Other related work studies the sim-to-real predictivity \citep{kadian2020sim2real}, simulation-based policy evaluation \citep{katdare2023marginalized, li2024evaluating}, and the quantification of sim-to-real gaps \citep{kappel2026sim}. In contrast, we establish a gap taxonomy based on the components of a POMDP, theoretically analyze the effects of different gap types on policy performance using the simulation lemma, and systematically compare the sensitivity of simulation-based training methods to different gaps through a controlled sim-to-sim benchmark.
+
+\section{Problem formulation}
+\label{sec:formulation}
+
+We model a robotic manipulation task as a POMDP $\mathcal{M} = (\mathcal{S}, \mathcal{A}, \Omega, T, Z, R, \rho_0, \gamma)$, where $\mathcal{S}$, $\mathcal{A}$, and $\Omega$ are the state, action, and observation spaces, $T(s' \mid s, a)$ is the transition dynamics, $Z(o \mid s)$ is the observation function, $R(s, a) \in [0, R_{\max}]$ is the reward function, $\rho_0(s_0)$ is the initial state distribution, and $\gamma$ is the discount factor. A VLA policy $\pi_\theta(a_t \mid h_t, \ell)$ acts on the history $h_t = (o_{0:t}, a_{0:t-1})$ given a language instruction $\ell$. Its performance is $J(\pi; \mathcal{M}) = \mathbb{E}_{\pi, \mathcal{M}}\big[\sum_{t \ge 0} \gamma^t R(s_t, a_t)\big]$, and its normalized discounted state-action occupancy is $d^\pi_\mathcal{M}(s, a) = (1 - \gamma) \sum_{t \ge 0} \gamma^t \Pr_{\pi, \mathcal{M}}(s_t = s, a_t = a)$, with state marginal $d^\pi_\mathcal{M}(s)$.
+ 
+Simulation and reality are two POMDPs, $\mathcal{M}_\text{sim}$ and $\mathcal{M}_\text{real}$. We assume they share $\mathcal{S}$, $\mathcal{A}$, $\Omega$, and $\gamma$, as the simulated sensors and control interface are matched to the real robot by design. The sim-to-real gap then consists of discrepancies in four components: the observation function $Z$ (e.g., rendering, lighting, camera pose), the transition dynamics $T$ (e.g., friction, contact, low-level controller behavior), the initial state distribution $\rho_0$ (e.g., object poses and instances), and the reward function $R$ (e.g., shaped rewards vs.\ task-specific success criteria). We parameterize the simulator by $\xi = (\xi_Z, \xi_T, \xi_\rho, \xi_R) \in \Xi$, which gives a family $\mathcal{M}_\xi$ with components $Z_{\xi_Z}$, $T_{\xi_T}$, $\rho_0^{\xi_\rho}$, and $R_{\xi_R}$. The nominal simulator is $\mathcal{M}_\text{sim} = \mathcal{M}_{\xi^0}$, and domain randomization trains on $\xi \sim p(\xi)$. Reality is in-family if $\mathcal{M}_\text{real} = \mathcal{M}_{\xi_\text{real}}$ for some $\xi_\text{real} \in \Xi$, and out-of-family otherwise. Under the occupancy $d^\pi_\text{real} := d^\pi_{\mathcal{M}_\text{real}}$, we measure the magnitude of each gap as
+\begin{align}
+  \epsilon_Z(\pi) &= \mathbb{E}_{s \sim d^\pi_\text{real}}\, D_\text{TV}\big( Z_\text{real}(\cdot \mid s), Z_\text{sim}(\cdot \mid s) \big), \nonumber \\
+  \epsilon_T(\pi) &= \mathbb{E}_{(s, a) \sim d^\pi_\text{real}}\, D_\text{TV}\big( T_\text{real}(\cdot \mid s, a), T_\text{sim}(\cdot \mid s, a) \big), \nonumber \\
+  \epsilon_\rho &= D_\text{TV}\big( \rho_0^\text{real}, \rho_0^\text{sim} \big), \nonumber \\
+  \epsilon_R(\pi) &= \mathbb{E}_{(s, a) \sim d^\pi_\text{real}}\, \big| R_\text{real}(s, a) - R_\text{sim}(s, a) \big|.
+  \label{eq:gap-magnitudes}
+\end{align}
+During training, the simulator exposes privileged information, namely the state $s_t$ and the parameters $\xi$, but the deployed policy observes only $h_t$. Given a pretrained VLA $\pi_{\theta_0}$, the goal is to use $\{\mathcal{M}_\xi\}$ to obtain a policy that maximizes $J(\pi; \mathcal{M}_\text{real})$, and to understand how the resulting transfer performance depends on each gap magnitude in Eq.~\ref{eq:gap-magnitudes}. To quantify this dependence, let $\mathcal{M}_\text{real}^{k,\delta}$ denote a target POMDP that differs from $\mathcal{M}_\text{sim}$ only in component $k \in \{Z, T, \rho_0, R\}$, perturbed by magnitude $\delta$, and let $\pi_X$ be the policy obtained by transfer method $X$. We define the transfer gap of $X$ along axis $k$ as
+\begin{equation}
+  G_X^k(\delta) = \mathrm{SR}(\pi_X; \mathcal{M}_\text{sim}) - \mathrm{SR}(\pi_X; \mathcal{M}_\text{real}^{k,\delta}),
+  \label{eq:transfer-gap}
+\end{equation}
+where $\mathrm{SR}(\pi; \mathcal{M})$ is the task success rate of $\pi$ in $\mathcal{M}$.
+
+\section{Theoretical motivation}
+\label{sec:theory}
+
+\paragraph{[TODO] Goal}
+Support the claims in the Introduction: ``gaps in $Z$ and $\rho_0$ are coverage problems, inferable from the initial observation; gaps in $T$ are identification problems requiring interaction; gaps in $R$ are objective mismatch problems that may require re-optimization.''
+
+\paragraph{[TODO] Per-gap performance bounds}
+For a fixed $\pi$, bound $|J(\pi;\mathcal{M}_\text{real}) - J(\pi;\mathcal{M}_\text{sim})|$ for each gap type with the other components held fixed. The expected forms generated by Claude, should be checked:
+\begin{itemize}
+  \item $\rho_0$: about $\tfrac{R_{\max}}{1-\gamma}\epsilon_\rho$, which does not compound.
+  \item $R$: about $\tfrac{1}{1-\gamma}\epsilon_R$, which does not compound but changes the optimum.
+  \item $T$: about $\tfrac{\gamma R_{\max}}{(1-\gamma)^2}\epsilon_T$, which compounds.
+  \item $Z$: treat it as a policy perturbation $\pi^Z(a \mid s) = \int \pi(a \mid o) Z(o \mid s)\, do$ and apply the performance difference lemma. Handle both the memoryless and the history-conditioned case.
+\end{itemize}
+If the derivation needs $\epsilon$ under $d^\pi_\text{sim}$ instead of $d^\pi_\text{real}$, adjust Eq.~\ref{eq:gap-magnitudes}.
+ 
+\paragraph{[TODO] Properties that inform solutions (generated by Claude, you can use other approaches to support these claims)}
+\begin{enumerate}
+  \item[(a)] \textbf{$Z$ and $\rho_0$: coverage.} With independent priors, the posterior $p(\xi \mid h_t)$ factorizes into a term in $(\xi_Z, \xi_\rho)$ that is inferable from $o_0$ and a term in $\xi_T$ that is updated only through transitions. The remaining error then depends on whether reality lies in the training support. Caveats: joint identifiability of $\xi_Z$ and $s_0$, out-of-family $Z$, and the fact that $\rho_0$ is not a hidden parameter.
+  \item[(b)] \textbf{$T$: identification.} Show that the value of history-conditioned adaptation over memoryless policies is concentrated in $\xi_T$, and optionally that it requires identification before the outcome is decided. Define the robust and adaptive optimal values if this argument is used.
+  \item[(c)] \textbf{$R$: objective mismatch.} With the other components matched, the optimal policy for $R_\text{sim}$ can be up to about $\tfrac{2}{1-\gamma}\epsilon_R$ suboptimal in reality, and only re-optimization reduces this.
+\end{enumerate}
+ 
+\paragraph{[TODO] Implications for transfer methods}
+Relate the bounds to the three method categories in Sec.~\ref{sec:related}: distillation (privileged information in the data; the student learns a posterior mixture of expert actions), direct RL (privileged information in an asymmetric critic), and frozen VLA + module (bounded by the support of $\pi_{\theta_0}$). For each category, state which gap terms it is expected to be most sensitive to. These predictions are what the benchmark tests.
+
+\section{Benchmark}
+
+\begin{table}[t]
+\centering
+\begin{tabular}{@{}l l ccccc@{}}
+\toprule
+\textbf{Task} & \textbf{Key property} & $Z$ & $\rho_0$ & $T_\text{p}$ & $T_\text{c}$ & $R$ \\
+\midrule
+PickCube                  & Coarse grasp      & \md & \hi & \lo & \lo & \lo \\
+StackCube                 & cm alignment      & \hi & \md & \lo & \hi & \md \\ % new: T_p
+PullCubeTool              & Tool use          & \md & \hi & \md & \lo & \hi \\ % new: T_c, R
+InsertKey                 & 1.5\,mm clearance & \hi & \md & \md & \hi & \md \\ % new: R
+AssembleNut               & Tight fit         & \hi & \md & \hi & \md & \md \\ % new: rho_0, R
+BalanceBar$^\dagger$      & Active probing    & \lo & \lo & \hi & \md & \md \\ % new: rho_0, R
+SlidePuck$^\dagger$       & Push-and-release  & \lo & \md & \hi & \hi & \hi \\ % new: rho_0, R
+WipeTable                 & Force regulation  & \md & \lo & \md & \hi & \md \\
+PushT$^\dagger$           & Friction pushing  & \md & \md & \hi & \md & \md \\ % new: rho_0, T_c
+PlaceFragile              & Impact limit      & \lo & \lo & \md & \md & \hi \\ % new: rho_0, T_p
+\bottomrule
+\end{tabular}
+\caption{Predicted sensitivity of each task to each gap
+(\hi~high, \md~medium, \lo~low).
+Every gap is perturbed in every task, so each prediction is tested
+against the measured transfer gap $G_X^k(\delta)$ (Eq.~\ref{eq:transfer-gap}),
+and every axis has both high- and low-sensitivity tasks.
+$T_\text{p}$: physical parameters; $T_\text{c}$: controller behavior.
+$^\dagger$Optimal action depends on hidden dynamics parameters
+that must be identified through interaction.}
+\label{tab:tasks}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\newcommand{\taskw}{0.155\textwidth}
+\newcommand{\taskimg}[1]{\includegraphics[width=\taskw]{figs/#1}}
+\newcommand{\rowlabel}[1]{\rotatebox{90}{\makebox[\taskw][c]{\footnotesize #1}}}
+\setlength{\tabcolsep}{1pt}
+\begin{tabular}{@{}c cccccc@{}}
+ & \footnotesize PickCube & \footnotesize InsertKey & \footnotesize PullCubeTool
+ & \footnotesize BalanceBar & \footnotesize WipeTable & \footnotesize PlaceFragile \\[1pt]
+\rowlabel{Sim}
+ & \taskimg{PickCube_sim} & \taskimg{InsertKey_sim} & \taskimg{PullCubeTool_sim}
+ & \taskimg{BalanceBar_sim} & \taskimg{WipeTable_sim} & \taskimg{PlaceFragile_sim} \\
+\rowlabel{Real-like}
+ & \taskimg{PickCube_real} & \taskimg{InsertKey_real} & \taskimg{PullCubeTool_real}
+ & \taskimg{BalanceBar_real} & \taskimg{WipeTable_real} & \taskimg{PlaceFragile_real} \\
+\end{tabular}
+\caption{Six of the ten benchmark tasks. \figtop~Nominal simulation $\mathcal{M}_\text{sim}$. \figbottom~Visually realistic counterparts, re-rendered with textures of real-world objects \citep{zhu2026toward}, which serve as the ``real environments'' along the $Z$ axis.}
+\label{fig:tasks}
+\end{figure*}
+
+\paragraph{Environment setup.}
+To enable parallel VLA training on GPUs, we build our benchmark on ManiSkill3 \citep{tao2024maniskill3} and conduct controlled sim-to-sim evaluations to study the effect of individual gap components on transfer performance. For each task, we construct a nominal simulation environment $\mathcal{M}_\text{sim}$ and a perturbed simulation instance $\mathcal{M}_\text{real}^{k,\delta}$ serving as the ``real environment.'' The latter differs from the nominal environment only in gap component $k \in \{Z, T, \rho_0, R\}$ by a magnitude $\delta$, while all other components remain unchanged. By independently varying the magnitude of a single gap component (e.g., $\delta_T$) within the same task, we characterize the sensitivity of different transfer methods to that gap. The range of $\delta$ is calibrated against measurements from real-world systems. All tasks are defined and evaluated using sparse success rewards, while dense rewards are allowed for training privileged experts. Along the $R$ axis, $\mathcal{M}_\text{real}^{R,\delta}$ tightens the task's success tolerance by a factor $\delta$ (e.g., the goal radius divided by $\delta$), mimicking stricter real-world success criteria.
+
+\paragraph{Tasks.}
+Task selection follows two principles: (1) each task represents a distinct real-world manipulation scenario; and (2) each gap axis includes at least one high-sensitivity and one low-sensitivity task to help distinguish the effects of individual gaps from those of task difficulty. For the observation gap $Z$, we construct a visually realistic counterpart to the nominal simulation of each task by re-rendering the simulated scene with textures of real-world objects \citep{zhu2026toward}. These counterparts serve as the ``real environments'' along the $Z$ axis, grounding our benchmark in realistic visual shifts. Fig.~\ref{fig:tasks} shows six simulated tasks and their corresponding visually realistic counterparts. Table~\ref{tab:tasks} summarizes all tasks and their predicted sensitivity to each gap axis; every gap axis is perturbed in every task.
+
+\paragraph{Baselines.}
+We compare representative variants of the three categories of methods introduced in Sec.~\ref{sec:related}, along with two reference policies: the base policy without simulation-based training and an RL expert with access to privileged state information (oracle). All methods share the same base policy and privileged expert. We conduct preliminary experiments with a small-scale flow policy to enable rapid iteration and subsequently validate the main findings on VLAs.
+
+\paragraph{Evaluation and metrics.}
+Our primary metric is the deployment success rate in the ``real environment,'' from which we compute the transfer gap $G_X^k(\delta)$ (Eq.~\ref{eq:transfer-gap}) for each method along each gap axis. For adaptation experiments, all methods receive the same interaction budget in the ``real environment'' (e.g., 50 rollouts), with only sparse success feedback provided for each rollout. The policies are further adapted using these rollouts, and we report their post-adaptation deployment success rates.
+
+\section{Proposed Method (Preliminary)}
+
+The theoretical analysis provides three insights that inform our method design. First, different types of gaps have different underlying properties: gaps in $Z$ and $\rho_0$ are coverage problems, whereas gaps in $T$ and $R$ involve identifying unknown dynamics and task objectives. A single mechanism is therefore unlikely to effectively address all types of gaps. Second, the transfer gap depends on model errors under the policy's occupancy measure. Simulator calibration should therefore prioritize environment parameters that significantly affect value predictions on policy occupancy, rather than pursuing global model accuracy. Third, different transfer methods exhibit different sensitivities to individual gap types, suggesting that the choice of transfer mechanism should depend on the gap type and its impact on transfer performance. Based on these insights, we propose a preliminary sim-to-real transfer framework that addresses different gap components through distinct mechanisms. The framework uses limited real-world data for targeted simulator calibration, aiming to enable zero-shot policy transfer with the option of further adaptation through few real-world interactions.
+
+\subsection{Task-Guided Simulation Calibration} 
+
+We first deploy the base policy $\pi_{\theta_0}$ in the real environment to assess its zero-shot performance. Although pretrained VLAs may achieve some success on downstream tasks without adaptation, their performance can degrade to zero under changes in object properties and initial configurations. We therefore leverage code-as-policy \citep{liang2023code} to perceive the environment and construct a behavior policy that approximates the desired task behavior. This allows us to collect trajectories that cover task-critical regions and provide informative data for simulator calibration near the desired policy's visitation distribution, facilitating subsequent policy transfer. During this phase, we also collect information about the robot controller, camera parameters, and environment appearance to support simulator calibration.
+
+Rather than seeking a point estimate of the environment parameters, we aim to estimate a posterior distribution $p(\xi \mid \mathcal{D}_\text{real})$ through gap-specific calibration. For the observation function $Z$ and initial state distribution $\rho_0$, we reconstruct the real-world scene and define training distributions that sufficiently cover their real-world counterparts. For controller dynamics $T_c$, we apply system identification to estimate control delays and gains. For contact dynamics $T_p$, we prioritize parameters according to their potential impact on transfer performance. Inspired by the Wasserstein-based simulation lemma \citep{as2026spidr}, we define the calibration priority of parameter $\xi_j$ as
+\begin{equation}
+    w_j =
+    \mathbb{E}_{(s,a)\sim d^\beta}
+    \left[
+        L_V(s,a)
+        W_1\left(
+            T_{\xi}(\cdot\mid s,a),
+            T_{\xi+\Delta_j e_j}(\cdot\mid s,a)
+        \right)
+    \right],
+\end{equation}
+where $\Delta_j$ denotes the prior uncertainty scale of $\xi_j$, $e_j$ is the $j$-th coordinate vector, and $L_V(s,a)$ measures the local sensitivity of the value function to changes in the next state. This score captures the effect of parameter uncertainty on state transitions within the behavior policy's occupancy distribution, weighted by its potential impact on task performance. In practice, we estimate the transition discrepancy through finite perturbations in simulation and approximate $L_V(s,a)$ using the state-gradient norms of the privileged critic. For the reward function $R$, we use real-world rollouts to refine success tolerances and identify missing task constraints. Parameters that cannot be reliably identified from limited real-world data retain broad distributions for subsequent domain randomization. We consider the simulator sufficiently calibrated when replaying the collected real-world trajectories in simulation achieves a success rate above $80\%$.
+
+\subsection{Gap-Specific Simulation Training}
+
+We first train a privileged expert in the calibrated simulator to provide supervision for policy distillation or initialization for RL training. We then employ different training mechanisms to address individual gap types. For gaps in $Z$ and $\rho_0$, we apply domain randomization over broad distributions to improve coverage while limiting updates to the pretrained visual encoder to preserve its generalization capabilities. For dynamics gaps, we optimize the following regularized objective:
+\begin{equation}
+\begin{aligned}
+    \max_\pi\quad
+    & \mathbb{E}_{\xi \sim p(\xi)}
+    \big[J(\pi; \mathcal{M}_\xi)\big] \\
+    &- \lambda_1\,
+    \mathbb{E}_{h \sim d^\pi}
+    \big[
+        \mathrm{KL}\big(
+            \pi(\cdot \mid h)
+            \,\|\, \pi_\text{ref}(\cdot \mid h)
+        \big)
+    \big] \\
+    &- \lambda_2\,
+    \mathbb{E}_{(s,a) \sim d^\pi}
+    \big[\upsilon(s,a)\big].
+\end{aligned}
+\end{equation}
+where $\pi_\text{ref}$ is either the pretrained base policy or the privileged expert. The KL regularization discourages the learned policy from deviating substantially from the reference policy's occupancy distribution. The uncertainty penalty $\upsilon(s,a)$ measures the reliability of simulated transitions at a given state--action pair, defined as the sum of next-state prediction variances under the calibrated parameter posterior:
+\begin{equation}
+    \upsilon(s,a) =
+    \sum_{i=1}^{\dim \mathcal{S}}
+    \mathrm{Var}_{\xi \sim p(\xi)}
+    \big[f_\xi(s,a)_i\big],
+\end{equation}
+where $f_\xi(s,a)$ denotes the next state predicted by the simulator parameterized by $\xi$. This penalty discourages the policy from visiting regions where the simulator exhibits high dynamics uncertainty. In practice, $\upsilon$ can be approximated by a learned uncertainty model supervised on transitions generated by sampling environment parameters from $p(\xi)$. For gaps in $R$, we regularize the learned policy toward the reference expert $\pi_\theta$, encouraging it to implicitly respect real-world task constraints that may not be fully captured by the simulated reward function.
+
+\subsection{Optional Adaptation}
+
+We introduce adaptation only when zero-shot transfer from the calibrated simulator remains insufficient, i.e., when the optimal action depends on dynamics parameters that cannot be identified from the initial observation. Specifically, we train a context-conditioned policy in simulation by sampling environment parameters $\xi$ from the calibrated posterior $p(\xi)$. The context can consist of the current interaction history or previously collected task trajectories under the same environment parameters. At deployment, we use the real-world rollouts collected by the behavior policy $\beta$ as context, allowing the policy to adapt its behavior without further explicit parameter estimation. This turns the remaining parameter identification problem into amortized inference within the policy. \textbf{Guided by our theoretical analysis, we primarily apply this mechanism to contact dynamics gaps $T_\text{p}$ and controller dynamics gaps $T_\text{c}$.}
+
+\section{Evaluation Plan and Expected Outcomes}
+\label{sec:results}
+
+In our evaluation, we aim to answer four questions:
+
+\begin{enumerate}
+    \item What is the transfer gap for each method on each gap axis? Is our theoretical predictivity accurate?
+    
+    \textbf{Evaluation Plan:} We will measure $G_X^k(\delta)$ for each method across all gap axes and perturbation magnitudes, and compare the results with the theoretical bounds and the sensitivity predictions in Table~\ref{tab:tasks}. 
+    
+    \textbf{Expected Results:} For static tasks, performance degradation follows the order $\rho_0 > Z > T$; offline distillation exhibits the largest transfer gap along $\rho_0$, while methods that limit updates to the pretrained visual encoder exhibit the smallest gap along $Z$; and RL fine-tuning without regularization is particularly vulnerable to gaps in $R$.
+    
+    \item On which gap is domain randomization effective?
+
+    \textbf{Evaluation Plan:} We will train policies with different domain randomization (DR) ranges along each gap axis. 
+    
+    \textbf{Expected Results:} Domain randomization benefits for gaps in $Z$ and $\rho_0$, limited improvements for gaps in $T$, and no improvement for gaps in $R$.
+    
+    \item When do we need real-world adaptation?
+
+    \textbf{Evaluation Plan:} We will compare the performance of the zero-shot policy and the few-shot (adaptive) policy under different tasks.
+
+    \textbf{Expected Results:} Adaptation will benefit performance for gaps in $T$ when the optimal policy depends on the hide physics parameter. Our method can adapt by using only a few trajectories as context.
+    
+    \item Can our method achieve the best performance on our benchmark and make sim-to-real transfer more efficient?
+
+    \textbf{Evaluation Plan:} We will test our method on the benchmark, using the same type and magnitude of gaps to compare with baselines. Furthermore, we will choose 3 or 4 tasks to deploy our method on a real Franka robot using Maniskill3 simulation.
+
+    \textbf{Expected Results:} Our method achieves the best performance and minimizes the gaps across the benchmark. In the sim-to-real experiment, our method can achieve the highest success rate.
+    
+\end{enumerate}
+
+
+
+\newpage
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
+
+

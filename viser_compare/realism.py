@@ -4,6 +4,8 @@ Variant "A" (sim/train): primitive visuals replaced by the fitted scanned mesh w
 Variant "G" (fake-real/eval): same fitted mesh with its scanned texture, HDR light, real Bridge tabletop, cables.
 Variant "G+" (more realistic eval): G plus a 4K lab HDR seen past the table (checkered floor hidden), visual-only clutter on the table, satin Franka paint, and
 cameras rendered at GPLUS_SUPERSAMPLE x the policy resolution then box-filtered down (pair with shader_config("G+")).
+Graded Z (rasterized like A, each level adds one part of G): "Z1" scanned object textures, "Z2" + real tabletop
+(and G primitive materials), "Z3" + HDR environment light and arm cables; "G" = Z3 ray traced.
 Collision shapes are never touched; only visual records are rewritten at actor build time.
 """
 import contextlib
@@ -128,10 +130,15 @@ CABLE_CHAIN = ["camera_link", "panda_hand", "panda_link7", "panda_link6", "panda
                "panda_link4", "panda_link3", "panda_link2", "panda_link1", "panda_link0"]
 
 
+# appearance parts of each variant; "rt": ray-traced cameras (G / G+ only)
+LEVELS = {"A": set(), "Z1": {"obj"}, "Z2": {"obj", "table"}, "Z3": {"obj", "table", "light"},
+          "G": {"obj", "table", "light", "rt"}, "G+": {"obj", "table", "light", "rt"}}
+
+
 def shader_config(variant):
-    """sensor_configs entries for a variant (A: ManiSkill default shader). Sets SAPIEN's global ray-tracing
-    options, so call it before building the env, and use one ray-traced variant per process."""
-    if variant == "A":
+    """sensor_configs entries for a variant (rasterized variants: ManiSkill default shader). Sets SAPIEN's global
+    ray-tracing options, so call it before building the env, and use one ray-traced variant per process."""
+    if "rt" not in LEVELS[variant]:
         return {}
     if "VISER_env" not in sys.modules:  # VISER_env has no __init__.py
         pkg = types.ModuleType("VISER_env")
@@ -376,11 +383,13 @@ def _downsample(x, k, rgb):
 
 
 class RealismMixin:
-    """Mix in front of a ManiSkill task class; `realism` is "A" (sim), "G" (fake real) or "G+" (more realistic)."""
+    """Mix in front of a ManiSkill task class; `realism` is "A" (sim), "G" (fake real), "G+" (more realistic) or a
+    graded level "Z1" / "Z2" / "Z3" between A and G (LEVELS)."""
 
     def __init__(self, *args, realism="A", obj_map=None, distractor_slots=None, **kwargs):
-        assert realism in ("A", "G", "G+"), realism
-        self._realistic = realism in ("G", "G+")
+        assert realism in LEVELS, realism
+        self._parts = LEVELS[realism]
+        self._realistic = "obj" in self._parts  # scanned object textures
         self._plus = realism == "G+"
         self._obj_map = obj_map or {}
         self._cables = []
@@ -390,7 +399,7 @@ class RealismMixin:
 
     def _load_lighting(self, options):
         super()._load_lighting(options)
-        if self._realistic:
+        if "light" in self._parts:
             for sub in self.scene.sub_scenes:
                 sub.set_environment_map(HDR_PLUS if self._plus else HDR_PATH)
 
@@ -398,11 +407,11 @@ class RealismMixin:
         with swap_visuals(self._obj_map, self._realistic):
             super()._load_scene(options)
         self._cables = []
-        if self._realistic:
+        if "table" in self._parts:
             self._retexture_table()
             self._restyle_primitives()
-            if "camera_link" in self.agent.robot.links_map:
-                self._build_cables()
+        if "light" in self._parts and "camera_link" in self.agent.robot.links_map:
+            self._build_cables()
         self._distractors = []
         if self._plus:
             self._hide_floor()

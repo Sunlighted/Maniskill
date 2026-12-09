@@ -1,11 +1,9 @@
-# data / outputs (large, machine-local)
+# data / outputs (large, machine-local); viz/ holds images, videos and npz alongside its scripts
 demos_*/
 rl_runs/
 renders*/
 viz/
 logs/
-diag/
-fp/
 __pycache__/
 *.pkl
 *.h5
