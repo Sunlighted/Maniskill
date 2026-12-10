@@ -50,6 +50,9 @@ def main():
     ap.add_argument("--start", type=int, default=0)
     ap.add_argument("--clean", action="store_true")
     ap.add_argument("--out", default=None, help="file name in the trajectory's directory (default obs_<variant>.h5)")
+    ap.add_argument("--dr-visual", action="store_true",
+                    help="dr.py visual domain randomization (written as obs_A.h5), new draw for every chunk of episodes")
+    ap.add_argument("--dr-seed", type=int, default=0)
     a = ap.parse_args()
     meta = json.load(open(a.h5.replace(".h5", ".json")))
     out = Path(a.h5).parent / (a.out or f"obs_{a.variant}.h5")
@@ -68,13 +71,21 @@ def main():
         gpu_rt.enable()
     from realism import make_env
 
-    env = make_env(meta["env_info"]["env_id"].replace("Daily-v1", "-v1"), a.variant, daily=True, num_envs=n, obs_mode="rgb", sim_backend="gpu",
-                   control_mode="pd_ee_delta_pose", sensor_configs=shader_config(a.variant))
+    task = meta["env_info"]["env_id"].replace("Daily-v1", "-v1")
+    if a.dr_visual:
+        import dr
+
+        env = dr.make_dr_env(task, n, {}, seed=a.dr_seed, visual=True, obs_mode="rgb", calibrate_rho=False)
+    else:
+        env = make_env(task, a.variant, daily=True, num_envs=n, obs_mode="rgb", sim_backend="gpu",
+                       control_mode="pd_ee_delta_pose", sensor_configs=shader_config(a.variant))
     env.reset(seed=0)
     fin = h5py.File(a.h5)
     with h5py.File(out, "w") as fout:
         for c0 in range(0, len(episodes), n):
             chunk = episodes[c0:c0 + n]
+            if a.dr_visual and c0:
+                env.reset(seed=c0, options=dict(reconfigure=True))  # new visual draw
             states = [_load_states(fin[f"traj_{e['episode_id']}"]["env_states"]) for e in chunk]
             lens = [e["elapsed_steps"] + 1 for e in chunk]
             buf = {c: [] for c in CAMS + ["proprio"]}

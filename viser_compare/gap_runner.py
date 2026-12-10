@@ -7,6 +7,9 @@ Jobs that already have a log (finished or still running) are skipped on restart;
 --methods restricts the grid; a job whose training has not finished yet (FINAL: the run's last file) waits for it.
 Logs: rl_runs/fp/logs/gap/<job>.log.
 Usage: python gap_runner.py --gpus 5 1 3 4 [--episodes 50] [--z first|last|skip]
+Baselines (BASELINES.md / BASELINES_RUN.md): --methods distilldr_n1000 dr_residual_prior spidr_residual_prior rma
+  sysid bayessim asid cotrain rlco true; ablations: ours_noprio ours_noident ours_nou ours_nokl ours_s2only
+  distillours_n1000 (stage 1 only).
 """
 import argparse
 import subprocess
@@ -32,8 +35,37 @@ IQLS = {"PickCube": 0.2, "StackCube": 0.2, "PullCubeTool": 0.05}
 RFTS = {"PickCube": 0.05, "StackCube": 0.1, "PullCubeTool": 0.05}  # best deployed (train = deploy coeff), 100-episode eval
 # distill_n1000: offline distillation, the SFT policy fine-tuned on 1000 oracle demos (train_bc.py --init);
 # distillclean: on 1000 retry-free oracle demos (--clean); distillmp: on 1000 motion-planner demos (--demo-root demos_mp)
+COTRAIN_STEPS = 30000  # baseline C1's co-training steps (BASELINES_RUN.md)
 FINAL = {"distill_n1000": "ckpt_120000.pt", "distillclean_n1000": "ckpt_120000.pt", "distillmp_n1000": "ckpt_120000.pt",
-         "rfts": "critics_round5.pt"}  # written when training is done
+         "rfts": "critics_round5.pt",  # written when training is done
+         # baselines (BASELINES.md), one policy per task
+         "distilldr_n1000": "ckpt_120000.pt", "distillours_n1000": "ckpt_120000.pt", "dr_residual_prior": "done",
+         "spidr_residual_prior": "done", "rma": "done",
+         # one policy per cell
+         "ours": "done", "true": "done", "sysid": "done", "bayessim": "done", "asid": "done",
+         "cotrain": f"ckpt_{COTRAIN_STEPS}.pt", "rlco": "done",
+         "ours_noprio": "done", "ours_noident": "done", "ours_nou": "done", "ours_nokl": "done", "ours_s2only": "done"}
+VISUAL = ("A", "Z1", "Z2", "Z3", "G", "G+")
+# per-cell methods whose visual cells reuse the A cell's policy (nominal physics, no estimate of Z: ours covers Z by
+# visual DR, D2 / ASID / the ablations have the same A-cell data); the others estimate or use the Z cell's own images
+SHARE_A = ("ours", "true", "asid", "ours_noprio", "ours_noident", "ours_nou", "ours_nokl", "ours_s2only")
+PER_CELL = SHARE_A + ("sysid", "bayessim", "cotrain", "rlco")
+
+
+def cell_run(m, t, g):
+    """Run of a per-cell method (trained on / calibrated from that cell's real data) for evaluation setting g."""
+    c, D = g.replace(":", ""), DEMOS[t]
+    if m in SHARE_A:
+        return f"{t}_{m}_residual_{'A' if g in VISUAL else c}_d{D}_h0_s0"
+    if m in ("sysid", "bayessim"):
+        return f"{t}_{m}_residual_{c}_d{D}_h0_s0"
+    if m == "cotrain":
+        return f"{t}_cotrain_{c}_d{D}_h0_s0:ckpt_{COTRAIN_STEPS}.pt"
+    return f"{t}_rlco_{c}_d{D}_h0_s0"
+
+
+def ours_run(t, g):
+    return cell_run("ours", t, g)
 METHODS = ["bc", "distill_n1000", "distillclean_n1000", "distillmp_n1000", "dagger_r12", "fpo_l05n06", "qf3_lb003",
            "residual_rs02en15", "iqls", "rfts", "qgs"]
 
@@ -43,16 +75,18 @@ def jobs(episodes, z_order="first", methods=METHODS):
     for z in {"first": (True, False), "last": (False, True), "skip": (False,)}[z_order]:
         for t in GAPS:
             for m in methods:
-                run = (f"{t}_qf3_lb003_d{DEMOS[t]}_h0_s0@qgs{QGS}" if m == "qgs" else
+                run = (None if m in PER_CELL else f"{t}_qf3_lb003_d{DEMOS[t]}_h0_s0@qgs{QGS}" if m == "qgs" else
                        f"{t}_qpilots_iqlvgps_d{DEMOS[t]}_h0_s0@iqls{IQLS[t]}" if m == "iqls" else
                        f"{t}_rftsteer_c{RFTS[t]:g}_d{DEMOS[t]}_h0_s0@rfts{RFTS[t]:g}" if m == "rfts" else
                        f"{t}_{m}_d{DEMOS[t]}_h0_s0" + (":ckpt_50000.pt" if m == "bc" else ""))
-                base = ["python", "diag/unified_eval.py", t, run, "--episodes", str(episodes), "--modes", "ode"]
+                base = [sys.executable, "diag/unified_eval.py", t, run or "", "--episodes", str(episodes), "--modes", "ode"]
                 # A: the nominal sim on the same episodes (paired baseline of the transfer gap)
                 for g in (RT if z else ["A", "Z1", "Z2", "Z3"] + GAPS[t].split()):
                     arg = ["--variant", g] if z or g in ("A", "Z1", "Z2", "Z3") else ["--gap", g]
-                    done = ROOT / "rl_runs" / "fp" / run.split("@")[0].split(":")[0] / FINAL[m] if m in FINAL else None
-                    out.append((f"{t}_{m}_{g.replace(':', '')}", base + arg, done))
+                    r = cell_run(m, t, g) if m in PER_CELL else run
+                    cmd = base[:3] + [r] + base[4:] + arg if m in PER_CELL else base + arg
+                    done = ROOT / "rl_runs" / "fp" / r.split("@")[0].split(":")[0] / FINAL[m] if m in FINAL else None
+                    out.append((f"{t}_{m}_{g.replace(':', '')}", cmd, done))
     return out
 
 

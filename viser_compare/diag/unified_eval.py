@@ -2,7 +2,8 @@
 
 Each policy is given as <run name>[:<checkpoint file>] under rl_runs/fp/. Flow-policy checkpoints (SFT, ReinFlow, FPO++,
 QF3, iterative methods) are run with ODE sampling from random noise ("ode") and zero noise ("zero"); residual / DSRL
-runs (train_rl.py) with their deterministic actor on the SFT policy; "<QF3 run>@qgs<coeff>" is Q-guided steering: the
+runs (train_rl.py, train_ours.py) with their deterministic actor on the SFT policy; "_rma_" runs (train_rma.py) with
+their actor and adaptation module; "<QF3 run>@qgs<coeff>" is Q-guided steering: the
 frozen SFT policy of that QF3 run, steered at test time by its privileged critic (train_qpilots.steered_sample). The sampling noise is seeded, so a policy gets the
 same numbers every time.
 "<qpilots run>@iqls<coeff>": the frozen SFT policy steered the same way by that run's deployable visual critic Q_vis
@@ -149,6 +150,19 @@ for spec in a.runs:
     d = R / name
     if qgs:
         run(f"{name}@qgs{qgs}", "qgs", qgs_act(d, float(qgs)))
+        continue
+    if "_rma_" in name:  # baseline A6 (train_rma.py): residual actor + adaptation module phi(history)
+        from train_rma import RMA
+
+        rk = torch.load(d / (ck or "last.pt"), weights_only=False)
+        args = Namespace(**rk["args"])
+        base, _ = PolicyAgent.load(args.sft)
+        base.policy.eval()
+        m = RMA(base, base.norms["priv"]["lo"].shape[0], args)
+        m.actor.load_state_dict(rk["actor"])
+        m.phi.load_state_dict(rk["phi"])
+        rma_act = m.act_fn(adapt=True, deterministic=True)
+        run(name, "det", lambda raw, t: rma_act(raw, t)[0])
         continue
     if "_residual" in name or "_dsrl" in name:
         res_ck = torch.load(d / (ck or "last.pt"), weights_only=False)

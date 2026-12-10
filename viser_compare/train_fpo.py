@@ -10,6 +10,10 @@ encoder stays frozen (as in their manipulation runs), so rollouts record SFT fea
 GAE uses V(s_priv), which reads the simulator state only.
 
 Usage: train_fpo.py <Task>-v1 --sft rl_runs/fp/<run>/ckpt_50000.pt [--iters 200]
+
+--sft-data demos_real/<Task>_<cell> (baseline C2, RL-Co, arXiv 2602.12628): RL in the nominal sim regularized by the
+flow-matching SFT loss on the cell's real episodes, L = L_RL + --sft-coef * L_SFT(real) (their beta = 0.2), started
+from the co-trained policy of C1 (--sft rl_runs/fp/<Task>_cotrain_<cell>_.../ckpt_<N>.pt). Run <Task>_rlco_<cell>_...
 """
 import argparse
 import csv
@@ -25,7 +29,7 @@ ROOT = Path(__file__).parent
 sys.path.insert(0, str(ROOT))
 from fp.agent import ACT_DIM, EXEC_STEPS, PolicyAgent  # noqa: E402
 from fp.critic import GAMMA, ValueModel, chunk_transitions  # noqa: E402
-from fp.data import Normalizer  # noqa: E402
+from fp.data import Normalizer, TrajDataset, load_demos  # noqa: E402
 from fp.rollout import EVAL_SEED, Rollout  # noqa: E402
 
 COLLECT_SEED = 6 * 10 ** 7
@@ -74,6 +78,10 @@ def main():
     ap.add_argument("--eval-episodes", type=int, default=100)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--name", default=None)
+    ap.add_argument("--sft-data", default=None, help="real-data root for the RL-Co SFT term (demos_real/<Task>_<cell>)")
+    ap.add_argument("--sft-coef", type=float, default=0.2, help="RL-Co beta")
+    ap.add_argument("--sft-batch", type=int, default=256)
+    ap.add_argument("--sft-all", action="store_true", help="also the failed real episodes")
     a = ap.parse_args()
     torch.manual_seed(a.seed)
     np.random.seed(a.seed)
@@ -81,6 +89,16 @@ def main():
     sft_args = ck["args"]
     hist, hint = sft_args["history"], sft_args["history_interval"]
     name = a.name or f"{a.task.replace('-v1', '')}_fpo_d{sft_args['demos']}_h{hist}_s{a.seed}"
+    real = None
+    if a.sft_data:
+        cell = Path(a.sft_data).name.split("_", 1)[1]
+        m = __import__("re").search(r"_d(\d+)_h", Path(a.sft).parent.name)  # the SFT's demo count, as other runs
+        D0 = m.group(1) if m else sft_args["demos"]
+        name = a.name or f"{a.task.replace('-v1', '')}_rlco_{cell}_d{D0}_h{hist}_s{a.seed}"
+        trajs = [t for t in load_demos(a.task, "train", None, root=a.sft_data) if a.sft_all or t["success"].any()]
+        print(f"RL-Co: {len(trajs)} real episodes from {a.sft_data}, beta {a.sft_coef}", flush=True)
+        if trajs:
+            real = TrajDataset(trajs, history=hist, history_interval=hint, norms=agent.norms, pin=False)
     out = ROOT / "rl_runs" / "fp" / name
     out.mkdir(parents=True, exist_ok=True)
     policy = agent.policy
@@ -176,13 +194,17 @@ def main():
                     pl = torch.where(A > 0, ppo, spo).mean()
                 else:
                     pl = ppo.mean()
+                loss = pl
+                if real is not None:  # RL-Co: flow-matching SFT loss on the real episodes
+                    loss = loss + a.sft_coef * policy.loss(real.sample(a.sft_batch))
                 opt.zero_grad(set_to_none=True)
-                pl.backward()
+                loss.backward()
                 torch.nn.utils.clip_grad_norm_(policy.field.parameters(), a.max_grad_norm)
                 opt.step()
                 pls.append(pl.item())
                 cfs.append(((ratio - 1).abs() > a.clip).float().mean().item())
         stats.update(value_loss=float(np.mean(vls)), clipfrac=float(np.mean(cfs)) if cfs else 0.0)
+    (out / "done").write_text(f"{a.iters} iters, {env_steps} env steps, {time.time() - t0:.0f}s\n")
 
 
 if __name__ == "__main__":

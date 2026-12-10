@@ -44,14 +44,22 @@ def build(task, spec):
     names, orig = set(OBJECTS[task]), ActorBuilder.build
 
     def patched(builder, name):
-        if name in names:
+        if name in names and kind == "mass":
             for r in builder.collision_records:
-                if kind == "mass":
-                    r.density *= v
-                else:
-                    m = r.material
-                    r.material = physx.PhysxMaterial(m.static_friction * v, m.dynamic_friction * v, m.restitution)
-        return orig(builder, name)
+                r.density *= v
+        actor = orig(builder, name)
+        if name in names and kind == "friction":
+            # on the built shapes: a new PhysxMaterial in the builder's collision records is ignored by the GPU solver
+            # (the object is frictionless against the table whatever the value); fixed 2026-12-09, friction cells
+            # evaluated before that date are invalid
+            for o in actor._objs:
+                for c in o.components:
+                    if isinstance(c, physx.PhysxRigidBaseComponent):
+                        for s in c.get_collision_shapes():
+                            m = s.get_physical_material()
+                            s.set_physical_material(physx.PhysxMaterial(m.static_friction * v, m.dynamic_friction * v,
+                                                                        m.restitution))
+        return actor
 
     ActorBuilder.build = patched
     try:

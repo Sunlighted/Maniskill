@@ -21,6 +21,7 @@ from realism import make_env, shader_config  # noqa: E402
 CAMS = ("base_camera", "hand_camera")
 STATE_STRUCT = parse_obs_mode_to_struct("state")
 EVAL_SEED = 10 ** 7  # eval episode seeds start here (demo seeds are < 2 * 10 ** 6)
+RELEASE_STEPS = 20
 
 
 def make_rollout_env(task, num_envs, variant="A"):
@@ -46,10 +47,16 @@ def privileged(env, info):
 
 
 class Rollout:
-    def __init__(self, task, num_envs, variant="A", history=0, history_interval=1, dense=False):
-        """dense: also record the task's normalized dense reward of every recorded state (traj["phi"])."""
+    def __init__(self, task, num_envs, variant="A", history=0, history_interval=1, dense=False, env=None,
+                 release_before_reset=False):
+        """dense: also record the task's normalized dense reward of every recorded state (traj["phi"]).
+        env: a prebuilt env (e.g. dr.make_dr_env); its dr_control hook (per-env delay / gain) is applied after
+        step_hook. release_before_reset: before every batch after the first, open the gripper and lift for
+        RELEASE_STEPS (a GPU PhysX reset while the gripper still holds an object degrades the next batch)."""
         self.task, self.n, self.dense = task, num_envs, dense
-        self.env = make_rollout_env(task, num_envs, variant)
+        self.env = env if env is not None else make_rollout_env(task, num_envs, variant)
+        self.dr_hook = getattr(self.env.unwrapped, "dr_control", None)
+        self.release, self._batches = release_before_reset, 0
         self.max_steps = human_oracle.MAX_STEPS[task]
         self.history, self.history_interval = history, history_interval
 
@@ -75,11 +82,22 @@ class Rollout:
             trajs += out["trajs"][:k]
         return dict(success=np.concatenate(succ), length=np.concatenate(lens), trajs=trajs)
 
+    def release_and_lift(self):
+        a = torch.zeros(self.n, 7, device=self.env.device)
+        a[:, -1], a[:, 2] = 1, 0.5
+        for _ in range(RELEASE_STEPS):
+            self.env.step(a)
+
     def _run_batch(self, act_fn, seeds, exec_steps, record, step_hook=None, record_images=True):
         env, n = self.env, self.n
+        if self.release and self._batches:
+            self.release_and_lift()
+        self._batches += 1
         obs, info = env.reset(seed=seeds)
         if hasattr(step_hook, "reset"):
             step_hook.reset(env, seeds)
+        if self.dr_hook is not None:
+            self.dr_hook.reset(env, seeds)
         extras, expert = [], []
         prop = proprio(obs)
         hist = [prop] * (self.history * self.history_interval)
@@ -108,13 +126,16 @@ class Rollout:
             if step_hook is not None:
                 a, ex_mask = step_hook(t, a)
                 expert.append(ex_mask.cpu())
+            if record:
+                rec["actions"].append(a.cpu())  # commanded (what the policy / expert sent)
+            if self.dr_hook is not None:
+                a = self.dr_hook(t, a)[0]
             obs, _, _, _, info = env.step(a)
             hist = (hist + [prop])[-self.history * self.history_interval:] if self.history else hist
             prop = proprio(obs)
             s = info["success"].bool()
             first[(first < 0) & s] = t
             if record:
-                rec["actions"].append(a.cpu())
                 rec["success"].append(s.cpu())
             if (first >= 0).all():
                 break

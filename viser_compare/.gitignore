@@ -9,3 +9,6 @@ __pycache__/
 *.h5
 *.pt
 *.mp4
+assets_dr/
+.diskcheck.txt
+*.out
