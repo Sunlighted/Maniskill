@@ -1,7 +1,7 @@
 #!/bin/bash
 # Baselines and ablations of BASELINES.md, one step at a time (BASELINES_RUN.md: order, cost, outputs).
 # Usage: run_baselines.sh <step> <Task> <GPU> [cells ...]
-#   steps: real images refs | a2 a4 a5 a6 | b1 b2 b3 | c1 c2 | d2 | abl_calib abl_train | eval
+#   steps: real images full refs | a2 a4 a5 a6 a7 | b1 b2 b3 b4 | c1 c2 c3 | d2 | abl_calib abl_train | eval
 #   cells default: every cell of the step (CELLS below; steps that only make sense for physical cells skip Z cells)
 # Every step skips work whose output already exists, so a step can be re-run after an interruption.
 set -e
@@ -31,6 +31,9 @@ real)    # beta's 10 real episodes per physical cell (our method's data; also B1
 images)  # the same episodes with images in the cell's variant (C1 / C2 / B1 / B2)
   for c in $CELLS; do [ -f rl_runs/ours/real/${T}_$(tagof $c).images.pkl ] || \
     $PY collect_real.py $T $c --images > $LOG/${T}_images_$(tagof $c).log 2>&1; done ;;
+full)    # the same episodes with the full simulator state per step (B4 only: DROPO's assumption)
+  for c in $PCELLS; do [ -f rl_runs/ours/real/${T}_$(tagof $c).full.pkl ] || \
+    $PY collect_real.py $T $c --full-state > $LOG/${T}_full_$(tagof $c).log 2>&1; done ;;
 refs)    # D1 beta / D3 privileged oracle on the 50 evaluation seeds (rl_runs/ours/ref.csv)
   for c in $PCELLS; do $PY collect_real.py $T $c --eval; $PY collect_real.py $T $c --eval --oracle; done ;;
 a2)      # DR(prior) + offline distillation, one policy per task
@@ -48,6 +51,9 @@ a5)      # SPiDR-style: our stages 1 + 2 without calibration (prior p(xi), uncer
   train ${T}_spidr_residual_prior_d${D[$T]}_h0_s0 $T prior --calib prior --prefix spidr ;;
 a6)      # RMA on A2's DR policy (needs a2)
   fin ${T}_rma_d${D[$T]}_h0_s0 || $PY train_rma.py $T > $LOG/${T}_rma.log 2>&1 ;;
+a7)      # Object-Centric Residual RL: frozen SFT + residual on noisy object poses, nominal sim; eval: beta's perception
+  train ${T}_ocres_residual_nominal_d${D[$T]}_h0_s0 $T nominal --calib nominal --base sft --visual none --lambda-u 0 \
+    --residual-obs objpose --prefix ocres ;;
 b1)      # point SysID of xi_all (CMA-ES), then our stage 2 in that single simulator
   for c in $CELLS; do t=$(tagof $c)
     [ -f rl_runs/ours/calib_sysid/${T}_$t.json ] || $PY bl_sysid.py $T $c > $LOG/${T}_sysid_calib_$t.log 2>&1
@@ -66,6 +72,11 @@ b3)      # ASID: exploration policy (per task), its own 10 real episodes, SysID 
     train ${T}_asid_residual_${t}_d${D[$T]}_h0_s0 $T $c --calib-dir rl_runs/ours/calib_asid --prefix asid --base sft \
       --visual none --lambda-u 0
   done ;;
+b4)      # E-DROPO: offline DR of T from the full real states (needs full + our calibration of the cell), our stage 2
+  for c in $PCELLS; do t=$(tagof $c)
+    [ -f rl_runs/ours/calib_dropo/${T}_$t.json ] || $PY bl_dropo.py $T $c > $LOG/${T}_dropo_calib_$t.log 2>&1
+    train ${T}_dropo_residual_${t}_d${D[$T]}_h0_s0 $T $c --calib-dir rl_runs/ours/calib_dropo --prefix dropo
+  done ;;
 c1)      # sim + real co-training: the offline-distilled policy, co-trained 30k steps with the cell's real episodes
   for c in $CELLS; do t=$(tagof $c)
     [ -f rl_runs/fp/${T}_cotrain_${t}_d${D[$T]}_h0_s0/ckpt_30000.pt ] || $PY train_bc.py $T-v1 --init $DISTILL \
@@ -78,6 +89,12 @@ c2)      # RL-Co: C1's policy, FPO++ in the nominal sim + beta * flow-matching l
       --sft rl_runs/fp/${T}_cotrain_${t}_d${D[$T]}_h0_s0/ckpt_30000.pt --sft-data demos_real/${T}_$t --sft-coef 0.2 \
       --iters ${FPO_ITERS:-100} --gae-lambda 0.5 --expl-noise 0.06 --eval-every 20 --eval-episodes 100 \
       > $LOG/${T}_rlco_$t.log 2>&1
+  done ;;
+c3)      # VLaRL: latent mapper from the cell's real images (needs images), residual on frozen SFT in the nominal sim
+  for c in $CELLS; do t=$(tagof $c)
+    [ -f rl_runs/ours/vlarl/${T}_$t.mapper.pt ] || $PY bl_vla_residual.py $T $c > $LOG/${T}_vlarl_mapper_$t.log 2>&1
+    train ${T}_vlarl_residual_${t}_d${D[$T]}_h0_s0 $T $c --calib nominal --base sft --visual none --lambda-u 0 \
+      --mapper rl_runs/ours/vlarl/${T}_$t.mapper.pt --prefix vlarl
   done ;;
 d2)      # ours with the true xi (perfect calibration)
   $PY make_true_calib.py --tasks $T
@@ -105,6 +122,6 @@ abl_train)  # ablations of ours (ABL: which ones; default all)
   done ;;
 eval)    # the transfer-gap evaluation of every baseline (gap_runner waits for unfinished runs); T, GPU unused
   $PY gap_runner.py --gpus ${GPUS:-0 1 2 3} --z skip --methods ${METHODS:-distilldr_n1000 dr_residual_prior \
-    spidr_residual_prior rma sysid bayessim asid cotrain rlco true} ;;
+    spidr_residual_prior rma ocres_residual_nominal sysid bayessim asid dropo cotrain rlco vlarl true} ;;
 *) echo "unknown step $STEP"; exit 1 ;;
 esac

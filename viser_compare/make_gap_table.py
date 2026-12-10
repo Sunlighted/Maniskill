@@ -17,12 +17,15 @@ METHODS = [("SFT", "_bc_"), ("Offline distill.", "_distill_n1000_"),
            ("IQL steering", "@iqls"), ("RFT + steering", "@rfts"), ("Steering w/ QF3 critic$^\\dagger$", "@qgs"),
            ("Ours", "_ours_residual_")]
 GROUPS = [0, 1, 1, 1, 1, 2, 2, 3, 3, 3, 3, 4]  # 4: ours (calibrated on 10 real episodes per cell)  # \midrule between categories: base / distillation / direct RL / frozen + module
-# baselines under our setting (BASELINES.md): one mechanism for every gap; group letters as there
+# baselines under our setting (BASELINES.md): one mechanism for every gap; group letters as there.
+# ddagger: B4 calibrates from the full real state (DROPO's assumption, privileged for calibration only)
 BASELINES = [("DR + offline distill. (A2)", "_distilldr_n1000_", "A"), ("DR + residual (A4)", "_dr_residual_", "A"),
              ("SPiDR-style (A5)", "_spidr_residual_", "A"), ("RMA (A6)", "_rma_", "A"),
+             ("Object-centric residual (A7)", "_ocres_residual_", "A"),
              ("Point SysID (B1)", "_sysid_residual_", "B"), ("BayesSim (B2)", "_bayessim_residual_", "B"),
-             ("ASID (B3)", "_asid_residual_", "B"), ("Sim+real co-training (C1)", "_cotrain_", "C"),
-             ("RL-Co (C2)", "_rlco_", "C"), ("Ours", "_ours_residual_", "O"),
+             ("ASID (B3)", "_asid_residual_", "B"), ("E-DROPO$^\\ddagger$ (B4)", "_dropo_residual_", "B"),
+             ("Sim+real co-training (C1)", "_cotrain_", "C"), ("RL-Co (C2)", "_rlco_", "C"),
+             ("VLaRL (C3)", "_vlarl_residual_", "C"), ("Ours", "_ours_residual_", "O"),
              ("Ours, true $\\xi$ (D2)", "_true_residual_", "D"), ("$\\beta$ (D1)", "@ref:beta", "D"),
              ("Privileged oracle (D3)", "@ref:oracle", "D")]
 ABLATIONS = [("Ours", "_ours_residual_", "O"), ("w/o priority", "_ours_noprio_residual_", "X"),

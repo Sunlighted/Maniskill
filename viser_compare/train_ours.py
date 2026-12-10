@@ -17,6 +17,9 @@ Usage: train_ours.py <Task> <cell> [--lambda-u 0.01] [--res-l2 0.01] [--iters 20
 Run: rl_runs/fp/<Task>_<prefix>_residual_<cell>[_<tag>]_d<D>_h0_s0/last.pt (diag/unified_eval.py loads it as a residual)
 
 The same trainer serves the baselines and ablations that only swap a module (BASELINES.md):
+  --calib nominal          the nominal simulator, no DR (A7 / C3: frozen base + sim residual, bl_vla_residual.py)
+  --residual-obs objpose   A7 Object-Centric Residual RL: the actor reads noisy object poses + proprio, not images
+  --mapper PATH            C3 VLaRL: encoder features mapped toward the cell's real features during training
   --calib prior            p(xi) = the broad prior dr.PRIOR (A4 DR + residual with --base sft --lambda-u 0;
                            A5 SPiDR-style = ours without calibration, stage-1 base, lambda_u > 0); cell name "prior"
   --calib-dir DIR          another calibration (B1 / B2 / B3 from bl_*.py, D2 from make_true_calib.py, ablations)
@@ -73,9 +76,9 @@ def tdyn_spec(spec):
 def load_calib(task, cell, calib=None, calib_dir=None):
     """(calib dict, spec): 'prior' -> the broad prior; else <calib_dir or rl_runs/ours/calib>/<Task>_<cell>.json or
     an explicit json path."""
-    if calib == "prior":
-        spec = dr.prior_spec()
-        return dict(task=f"{task}-v1", cell=cell, spec=dr.spec_to_dict(spec), diag=dict(source="prior")), spec
+    if calib in ("prior", "nominal"):
+        spec = dr.prior_spec() if calib == "prior" else {}
+        return dict(task=f"{task}-v1", cell=cell, spec=dr.spec_to_dict(spec), diag=dict(source=calib)), spec
     path = Path(calib) if calib else Path(calib_dir or ROOT / "rl_runs" / "ours" / "calib") / f"{task}_{cell.replace(':', '')}.json"
     c = json.load(open(path))
     return c, dr.spec_from_dict(c["spec"])
@@ -168,7 +171,11 @@ def main():
     ap.add_argument("task")
     ap.add_argument("cell")
     ap.add_argument("--base", default=None, help="stage1 (default: the task's distillours run) | sft | dr | a checkpoint")
-    ap.add_argument("--calib", default=None, help="'prior' or a calibration json (default: <calib-dir>/<Task>_<cell>.json)")
+    ap.add_argument("--calib", default=None, help="'prior' | 'nominal' | a calibration json "
+                                                  "(default: <calib-dir>/<Task>_<cell>.json)")
+    ap.add_argument("--residual-obs", default="feat", choices=["feat", "objpose"],
+                    help="residual actor input: frozen SFT features | object poses (A7)")
+    ap.add_argument("--mapper", default=None, help="C3: latent mapper (bl_vla_residual.py) used in training only")
     ap.add_argument("--calib-dir", default=None, help="default rl_runs/ours/calib")
     ap.add_argument("--prefix", default="ours", help="method name in the run name")
     ap.add_argument("--visual", default="random", choices=["random", "none"], help="visual DR in training")
@@ -213,7 +220,17 @@ def main():
     a.method, a.sft, a.name = "residual", base_ck, name  # what diag/unified_eval.py needs to rebuild the actor
     env = dr.make_dr_env(task, a.envs, spec, seed=a.seed, visual=visual)
     rollout = Rollout(task, a.envs, env=env, release_before_reset=True)
-    m = Residual(base, base.norms["priv"]["lo"].shape[0], a)
+    priv_dim = base.norms["priv"]["lo"].shape[0]
+    if a.residual_obs == "objpose":  # A7
+        from bl_vla_residual import ObjPoseResidual
+
+        m = ObjPoseResidual(base, priv_dim, a).bind(env.unwrapped, "train")
+    elif a.mapper:  # C3
+        from bl_vla_residual import MappedResidual, load_mapper
+
+        m = MappedResidual(base, priv_dim, a, load_mapper(a.mapper))
+    else:
+        m = Residual(base, priv_dim, a)
     buf = Replay(a.capacity)
     logf = open(out / "eval.csv", "w", newline="")
     w = csv.writer(logf)
@@ -221,8 +238,12 @@ def main():
     t0, env_steps, stats = time.time(), 0, {}
     for it in range(a.iters + 1):
         if it % a.eval_every == 0:
+            if a.residual_obs == "objpose":  # A7 is monitored with beta's pose estimator (deployment)
+                m.bind(env.unwrapped, "beta")
             res = rollout.run(m.act_fn(deterministic=True, base_noise=it == 0), a.eval_episodes, seed=EVAL_SEED,
                               exec_steps=EXEC_STEPS)
+            if a.residual_obs == "objpose":
+                m.bind(env.unwrapped, "train")
             sr = float(res["success"].mean())
             w.writerow([it, env_steps, sr, stats.get("collect_success", ""), stats.get("q_loss", ""),
                         stats.get("penalty", ""), time.time() - t0])

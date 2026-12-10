@@ -125,8 +125,11 @@ class DSRL(Method):
 
 
 class Residual(Method):
-    def __init__(self, base, priv_dim, a):
+    def __init__(self, base, priv_dim, a, feat_dim=None):
+        """feat_dim: the actor's observation size when a subclass feeds it something else than the frozen SFT
+        features (bl_vla_residual.ObjPoseResidual)."""
         super().__init__(base, priv_dim, a)
+        self.feat_dim = feat_dim or self.feat_dim
         self.inp_dim = self.exec_dim
         self.actor = Actor(self.feat_dim + self.exec_dim, self.exec_dim, a.res_scale, stochastic=False).cuda()
         self.actor_t = Actor(self.feat_dim + self.exec_dim, self.exec_dim, a.res_scale, stochastic=False).cuda()

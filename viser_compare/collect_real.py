@@ -23,6 +23,9 @@ A), written in the demo format of fp.data (DemoDataset root demos_real/<Task>_<c
 cameras, proprio) + trajectory h5 (actions = commanded, obs = privileged state: stored for the dataset format only,
 no baseline reads it from real data) + json (episode seeds, success). Also rl_runs/ours/real/<Task>_<cell>.images.pkl
 (frame-0 images of every episode, for the image statistics of B1 / B2).
+--full-state (baseline B4, E-DROPO: DROPO assumes the full real state): the same episodes with the complete simulator
+state (env.get_state_dict(): every actor's pose / velocity, the robot's root pose / qpos / qvel) at every step, in
+rl_runs/ours/real/<Task>_<cell>.full.pkl. Privileged: no other method reads it, and no deployed policy sees it.
 --eval [--oracle] (references D1 / D3): beta (or, --oracle, the privileged oracle: true poses, no perception noise) on
 the 50 evaluation seeds (EVAL_SEED ...) of the cell; appends to rl_runs/ours/ref.csv.
 """
@@ -88,9 +91,10 @@ class NoPerception:
         return p, q
 
 
-def collect(task, cell, episodes, num_envs=50, images=False, seed0=REAL_SEED, noise=True):
+def collect(task, cell, episodes, num_envs=50, images=False, seed0=REAL_SEED, noise=True, full=False):
     """images: also record both cameras / proprio / privileged state per step (first `episodes` envs) in the cell's
-    variant. seed0: first episode seed. noise: beta's perception noise (False: the privileged oracle)."""
+    variant. seed0: first episode seed. noise: beta's perception noise (False: the privileged oracle). full: also the
+    complete simulator state per step (first `episodes` envs; B4 only)."""
     gap = cell_gap(cell)
     variant = cell if images and cell in ("Z1", "Z2", "Z3", "G", "G+") else "A"
     if images:
@@ -125,8 +129,16 @@ def collect(task, cell, episodes, num_envs=50, images=False, seed0=REAL_SEED, no
         frames["proprio"].append(proprio(obs)[:episodes].cpu().numpy())
         frames["priv"].append(privileged(env, info)[:episodes].cpu().numpy())
 
+    states = []
+
+    def record_state():
+        states.append({f"{g}/{k}": v[:episodes].cpu().numpy() for g, grp in u.get_state_dict().items()
+                       for k, v in grp.items()})
+
     if images:
         record(obs, info)
+    if full:
+        record_state()
     oracles = [ho.HumanOracle(u, task, i, np.random.default_rng([seeds[i], 7])) for i in range(num_envs)]
 
     def robot():
@@ -153,6 +165,8 @@ def collect(task, cell, episodes, num_envs=50, images=False, seed0=REAL_SEED, no
         rec.append(robot())
         if images:
             record(obs, info)
+        if full:
+            record_state()
         s = info["success"].cpu().numpy().astype(bool)
         new = (first < 0) & s
         first[new] = t
@@ -176,6 +190,8 @@ def collect(task, cell, episodes, num_envs=50, images=False, seed0=REAL_SEED, no
                         goal=None if goal is None else goal[i], base=base[i], retries=oracles[i].retries))
         if images:
             out[-1]["frames"] = {k: np.stack([f[i] for f in frames[k][:T + 1]]) for k in frames}
+        if full:
+            out[-1]["state"] = {k: np.stack([s[k][i] for s in states[:T + 1]]) for k in states[0]}
     env.close()
     return out
 
@@ -217,6 +233,7 @@ def main():
     ap.add_argument("cell")
     ap.add_argument("--episodes", type=int, default=10)
     ap.add_argument("--images", action="store_true", help="camera observations too (demos_real/, module doc)")
+    ap.add_argument("--full-state", action="store_true", help="the complete sim state per step too (B4 only)")
     ap.add_argument("--eval", action="store_true", help="reference: beta on the 50 evaluation seeds (D1)")
     ap.add_argument("--oracle", action="store_true", help="with --eval: the privileged oracle, no perception (D3)")
     a = ap.parse_args()
@@ -242,6 +259,14 @@ def main():
         path = OUT / f"{a.task}_{a.cell.replace(':', '')}.images.pkl"
         pickle.dump(dict(task=task, cell=a.cell, episodes=first), open(path, "wb"))
         print(f"{d}, {path}: {len(eps)} episodes with images, real success "
+              f"{np.mean([e['success'] for e in eps]):.2f}", flush=True)
+        return
+    if a.full_state:
+        eps = collect(task, a.cell, a.episodes, full=True)
+        path = OUT / f"{a.task}_{a.cell.replace(':', '')}.full.pkl"
+        pickle.dump(dict(task=task, cell=a.cell, episodes=eps, source="collect_real.py --full-state (B4 only)"),
+                    open(path, "wb"))
+        print(f"{path}: {len(eps)} episodes with full states, real success "
               f"{np.mean([e['success'] for e in eps]):.2f}", flush=True)
         return
     eps = collect(task, a.cell, a.episodes)

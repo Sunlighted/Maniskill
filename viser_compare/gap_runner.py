@@ -8,7 +8,7 @@ Jobs that already have a log (finished or still running) are skipped on restart;
 Logs: rl_runs/fp/logs/gap/<job>.log.
 Usage: python gap_runner.py --gpus 5 1 3 4 [--episodes 50] [--z first|last|skip]
 Baselines (BASELINES.md / BASELINES_RUN.md): --methods distilldr_n1000 dr_residual_prior spidr_residual_prior rma
-  sysid bayessim asid cotrain rlco true; ablations: ours_noprio ours_noident ours_nou ours_nokl ours_s2only
+  ocres_residual_nominal sysid bayessim asid dropo cotrain rlco vlarl true; ablations: ours_noprio ours_noident ours_nou ours_nokl ours_s2only
   distillours_n1000 (stage 1 only).
 """
 import argparse
@@ -40,16 +40,17 @@ FINAL = {"distill_n1000": "ckpt_120000.pt", "distillclean_n1000": "ckpt_120000.p
          "rfts": "critics_round5.pt",  # written when training is done
          # baselines (BASELINES.md), one policy per task
          "distilldr_n1000": "ckpt_120000.pt", "distillours_n1000": "ckpt_120000.pt", "dr_residual_prior": "done",
-         "spidr_residual_prior": "done", "rma": "done",
+         "spidr_residual_prior": "done", "rma": "done", "ocres_residual_nominal": "done",
          # one policy per cell
          "ours": "done", "true": "done", "sysid": "done", "bayessim": "done", "asid": "done",
-         "cotrain": f"ckpt_{COTRAIN_STEPS}.pt", "rlco": "done",
+         "cotrain": f"ckpt_{COTRAIN_STEPS}.pt", "rlco": "done", "dropo": "done", "vlarl": "done",
          "ours_noprio": "done", "ours_noident": "done", "ours_nou": "done", "ours_nokl": "done", "ours_s2only": "done"}
 VISUAL = ("A", "Z1", "Z2", "Z3", "G", "G+")
 # per-cell methods whose visual cells reuse the A cell's policy (nominal physics, no estimate of Z: ours covers Z by
-# visual DR, D2 / ASID / the ablations have the same A-cell data); the others estimate or use the Z cell's own images
-SHARE_A = ("ours", "true", "asid", "ours_noprio", "ours_noident", "ours_nou", "ours_nokl", "ours_s2only")
-PER_CELL = SHARE_A + ("sysid", "bayessim", "cotrain", "rlco")
+# visual DR, D2 / ASID / E-DROPO (T only) / the ablations have the same A-cell data); the others estimate or use the Z
+# cell's own images
+SHARE_A = ("ours", "true", "asid", "dropo", "ours_noprio", "ours_noident", "ours_nou", "ours_nokl", "ours_s2only")
+PER_CELL = SHARE_A + ("sysid", "bayessim", "cotrain", "rlco", "vlarl")
 
 
 def cell_run(m, t, g):
@@ -57,7 +58,7 @@ def cell_run(m, t, g):
     c, D = g.replace(":", ""), DEMOS[t]
     if m in SHARE_A:
         return f"{t}_{m}_residual_{'A' if g in VISUAL else c}_d{D}_h0_s0"
-    if m in ("sysid", "bayessim"):
+    if m in ("sysid", "bayessim", "vlarl"):
         return f"{t}_{m}_residual_{c}_d{D}_h0_s0"
     if m == "cotrain":
         return f"{t}_cotrain_{c}_d{D}_h0_s0:ckpt_{COTRAIN_STEPS}.pt"

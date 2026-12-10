@@ -2,7 +2,8 @@
 
 Each policy is given as <run name>[:<checkpoint file>] under rl_runs/fp/. Flow-policy checkpoints (SFT, ReinFlow, FPO++,
 QF3, iterative methods) are run with ODE sampling from random noise ("ode") and zero noise ("zero"); residual / DSRL
-runs (train_rl.py, train_ours.py) with their deterministic actor on the SFT policy; "_rma_" runs (train_rma.py) with
+runs (train_rl.py, train_ours.py) with their deterministic actor on the SFT policy (A7 object-pose residuals with
+beta's pose estimator, C3 VLaRL residuals without their training-time mapper); "_rma_" runs (train_rma.py) with
 their actor and adaptation module; "<QF3 run>@qgs<coeff>" is Q-guided steering: the
 frozen SFT policy of that QF3 run, steered at test time by its privileged critic (train_qpilots.steered_sample). The sampling noise is seeded, so a policy gets the
 same numbers every time.
@@ -169,7 +170,12 @@ for spec in a.runs:
         args = Namespace(**res_ck["args"])
         base, _ = PolicyAgent.load(args.sft)
         base.policy.eval()
-        m = (Residual if "_residual" in name else DSRL)(base, base.norms["priv"]["lo"].shape[0], args)
+        if getattr(args, "residual_obs", "feat") == "objpose":  # A7: object poses from beta's pose estimator
+            from bl_vla_residual import ObjPoseResidual
+
+            m = ObjPoseResidual(base, base.norms["priv"]["lo"].shape[0], args).bind(rollout.env.unwrapped, "beta")
+        else:  # residual / DSRL; C3 (VLaRL) runs here too: its mapper is dropped at deployment
+            m = (Residual if "_residual" in name else DSRL)(base, base.norms["priv"]["lo"].shape[0], args)
         m.actor.load_state_dict(res_ck["actor"])
         run(name, "det", lambda raw, t: m.act_fn(deterministic=True)(raw, t)[0])
         continue
